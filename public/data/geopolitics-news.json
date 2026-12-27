@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-27T18:37:48+08:00",
+  "updatedAt": "2026-12-27T18:39:43+08:00",
   "items": {
     "russia_ukraine": [
       {
@@ -22,6 +22,12 @@
       }
     ],
     "iran": [
+      {
+        "title": "Hezbollah's top military commander killed in Israeli air strike",
+        "url": "https://www.bbc.co.uk/news/articles/cw5yy4l24873o?at_medium=RSS&at_campaign=rss",
+        "pubDate": "Sun, 27 Dec 2026 06:48:17 GMT",
+        "source": "BBC World"
+      },
       {
         "title": "Israel kills Hezbollah commander, Lebanon protests suspended: What we know",
         "url": "https://www.aljazeera.com/news/2026/12/27/israel-kills-hezbollah-commander-lebanon-protests-suspended-what-we-know?traffic_source=rss",
@@ -47,10 +53,10 @@
         "source": "Al Jazeera"
       },
       {
-        "title": "Hezbollah's top military commander killed in Israeli air strike",
-        "url": "https://www.bbc.co.uk/news/articles/cw5yy4l24873o?at_medium=RSS&at_campaign=rss",
-        "pubDate": "Sun, 27 Dec 2026 06:48:17 GMT",
-        "source": "BBC World"
+        "title": "Iran war live: Tanker attacked off Saudi Arabia; ships ablaze in Hormuz",
+        "url": "https://www.aljazeera.com/news/liveblog/2026/12/27/iran-war-live-israel-claims-killing-hezbollah-official-iraq-on-high-alert?traffic_source=rss",
+        "pubDate": "Sun, 27 Dec 2026 00:00:00 +0000",
+        "source": "Al Jazeera"
       }
     ],
     "taiwan_strait": [
