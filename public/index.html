@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全球經濟與地緣政治指標儀表板</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-badge">MACRO</div>
+        <div>
+          <h1>全球經濟與地緣政治儀表板</h1>
+          <p class="subtitle">聚焦美國、台灣、中國、歐洲經濟脈動與區域衝突風險</p>
+        </div>
+      </div>
+      <div class="status-bar" id="statusBar">
+        <span class="status-pill">資料載入中…</span>
+      </div>
+    </div>
+    <nav class="section-nav" aria-label="指標分區導覽">
+      <div class="container nav-scroll">
+        <a href="#sec-stocks">1. 股市</a>
+        <a href="#sec-rates">2. 利率</a>
+        <a href="#sec-inflation">3. 通膨</a>
+        <a href="#sec-employment">4. 就業</a>
+        <a href="#sec-activity">5. 經濟活動</a>
+        <a href="#sec-fx">6. 匯率</a>
+        <a href="#sec-commodities">7. 大宗商品</a>
+        <a href="#sec-risk">8. 市場風險</a>
+        <a href="#sec-geopolitics">9. 地緣政治</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content" id="app">
+    <div class="loading-box">正在讀取最新市場與總經數據…</div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>資料說明：</strong>所有數據皆來自公開免費資料來源（Yahoo Finance、FRED、ECB、台灣央行、證交所、中山大學台海監測系統、東方財富等），僅供個人總經研究與投資決策參考，絕不捏造數據；無法取得免費穩定來源之指標會明確標示原因。
+      </div>
+      <div class="footer-meta">
+        <span>每日台北時間上午 07:30 自動更新（GitHub Actions）</span>
+        <span>·</span>
+        <a href="https://github.com/JimmyHaveAHamster/jimmy-economic-dashboard" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

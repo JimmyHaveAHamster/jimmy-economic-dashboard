@@ -1,0 +1,11 @@
+{
+  "name": "jimmy-economic-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Jimmy's daily global economic & geopolitical indicators dashboard (Traditional Chinese)",
+  "scripts": {
+    "fetch": "node scripts/fetch-data.mjs",
+    "build": "node scripts/fetch-data.mjs"
+  }
+}

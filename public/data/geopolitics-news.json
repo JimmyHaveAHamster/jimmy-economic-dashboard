@@ -1,0 +1,83 @@
+{
+  "updatedAt": "2026-12-27T18:37:48+08:00",
+  "items": {
+    "russia_ukraine": [
+      {
+        "title": "Zelensky warns of potential 'massive' Russian strikes ahead of next ceasefire",
+        "url": "https://www.bbc.co.uk/news/articles/cqlyyvv34eydo?at_medium=RSS&at_campaign=rss",
+        "pubDate": "Sat, 26 Dec 2026 13:05:14 GMT",
+        "source": "BBC World"
+      },
+      {
+        "title": "Finland accuses Russia of new airspace violation, days after shooting down suspected missile",
+        "url": "https://www.bbc.co.uk/news/articles/cmq55l7xl5qpo?at_medium=RSS&at_campaign=rss",
+        "pubDate": "Sat, 26 Dec 2026 16:48:08 GMT",
+        "source": "BBC World"
+      },
+      {
+        "title": "Pope Leo prays for children in Ukraine, Gaza and Sudan in Christmas blessing",
+        "url": "https://www.bbc.co.uk/news/articles/crp331wp7gnlo?at_medium=RSS&at_campaign=rss",
+        "pubDate": "Fri, 25 Dec 2026 16:09:00 GMT",
+        "source": "BBC World"
+      }
+    ],
+    "iran": [
+      {
+        "title": "Israel kills Hezbollah commander, Lebanon protests suspended: What we know",
+        "url": "https://www.aljazeera.com/news/2026/12/27/israel-kills-hezbollah-commander-lebanon-protests-suspended-what-we-know?traffic_source=rss",
+        "pubDate": "Sun, 27 Dec 2026 09:15:20 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "Israeli strike targeting Hezbollah commander threatens “fragile” truce",
+        "url": "https://www.aljazeera.com/video/newsfeed/2026/12/27/israeli-strike-targeting-hezbollah-commander-threatens-fragile-truce-2?traffic_source=rss",
+        "pubDate": "Sun, 27 Dec 2026 03:21:40 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "Israeli strike kills Hezbollah’s chief of staff near Beirut",
+        "url": "https://www.aljazeera.com/news/2026/12/27/israel-says-hezbollahs-chief-of-staff-targeted-in-strike-near-beirut?traffic_source=rss",
+        "pubDate": "Sun, 27 Dec 2026 03:11:59 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "Hezbollah suspends longest sit-in after Beirut airport halts flights",
+        "url": "https://www.aljazeera.com/news/2026/12/27/beirut-airport-to-suspend-flights-as-hezbollah-stages-longest-sit-in-yet?traffic_source=rss",
+        "pubDate": "Sun, 27 Dec 2026 01:53:44 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "Hezbollah's top military commander killed in Israeli air strike",
+        "url": "https://www.bbc.co.uk/news/articles/cw5yy4l24873o?at_medium=RSS&at_campaign=rss",
+        "pubDate": "Sun, 27 Dec 2026 06:48:17 GMT",
+        "source": "BBC World"
+      }
+    ],
+    "taiwan_strait": [
+      {
+        "title": "U.S. imports from Taiwan top China's for 1st time in 34 years",
+        "url": "https://focustaiwan.tw/business/202612270008",
+        "pubDate": "Sun, 27 Dec 2026 16:23:40 +0800",
+        "source": "Focus Taiwan"
+      },
+      {
+        "title": "Taiwan removes all 47 satellite positioning antennas over China concerns",
+        "url": "https://focustaiwan.tw/sci-tech/202612270006",
+        "pubDate": "Sun, 27 Dec 2026 15:58:36 +0800",
+        "source": "Focus Taiwan"
+      },
+      {
+        "title": "Taiwan condemns China's maritime operations in waters to its east",
+        "url": "https://focustaiwan.tw/politics/202612270005",
+        "pubDate": "Sun, 27 Dec 2026 14:56:33 +0800",
+        "source": "Focus Taiwan"
+      },
+      {
+        "title": "Taiwan condemns São Tomé and Príncipe's 'one-China' statement",
+        "url": "https://focustaiwan.tw/politics/202612260010",
+        "pubDate": "Sat, 26 Dec 2026 16:06:43 +0800",
+        "source": "Focus Taiwan"
+      }
+    ]
+  }
+}

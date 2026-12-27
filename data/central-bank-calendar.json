@@ -1,0 +1,44 @@
+{
+  "updatedAt": "2026-12-27",
+  "note": "Official central bank policy decision dates (ISO YYYY-MM-DD in local/decision date; Taipei time noted where applicable).",
+  "fed": {
+    "name": "美國聯準會 (FOMC)",
+    "source": "Federal Reserve (2026-11-12 修訂日程)",
+    "meetings2027": [
+      "2027-01-27",
+      "2027-03-17",
+      "2027-04-28",
+      "2027-06-16",
+      "2027-07-28",
+      "2027-09-22",
+      "2027-11-17"
+    ],
+    "taipeiNote": "台灣時間通常為決議日隔天凌晨 02:00（夏令）或 03:00（冬令）公布"
+  },
+  "taiwan_cbc": {
+    "name": "台灣中央銀行",
+    "source": "中央銀行 (cbc.gov.tw, 2026-12-17 公告)",
+    "meetings2027": [
+      "2027-03-18",
+      "2027-06-17",
+      "2027-09-23",
+      "2027-12-16"
+    ],
+    "taipeiNote": "通常於理監事會當日下午會後公布"
+  },
+  "ecb": {
+    "name": "歐洲央行 (ECB)",
+    "source": "European Central Bank (ecb.europa.eu)",
+    "meetings2027": [
+      "2027-02-04",
+      "2027-03-18",
+      "2027-04-29",
+      "2027-06-10",
+      "2027-07-22",
+      "2027-09-09",
+      "2027-10-28",
+      "2027-12-16"
+    ],
+    "taipeiNote": "歐洲中部時間 14:15 公布（台灣時間晚間 20:15 或 21:15）"
+  }
+}

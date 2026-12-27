@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "1.0",
+  "updatedAt": "2026-12-27T18:30:00+08:00",
+  "updatedBy": "Grok Bot (Initial real news synthesis)",
+  "regions": {
+    "russia_ukraine": {
+      "title": "烏俄戰事",
+      "statusLevel": "high",
+      "statusLabel": "高度警戒",
+      "summary": "俄烏雙方在聖誕節期間達成短暫停火並大致維持，但克里姆林宮拒絕烏克蘭與歐洲領袖延長停火兩週的呼籲，澤倫斯基警告俄軍可能在新年停火前發動大規模空襲。制裁方面，歐盟剛通過第 22 輪對俄制裁方案，將制裁期限延長三年至 2029 年，進一步切斷俄羅斯金融網絡、加密資產與能源收入來源。",
+      "watchPoints": [
+        "停火談判：聖誕停火是否能延續至跨年，或出現大規模反彈攻勢",
+        "歐盟第 22 輪制裁：鎖定俄國銀行、加密貨幣與能源收入，影響歐洲能源供給預期",
+        "市場連動：密切對照下方歐洲天然氣（TTF）與小麥價格走勢"
+      ],
+      "timeline": [
+        {
+          "date": "2026-12-25",
+          "title": "聖誕停火大致維持，但莫斯科拒絕延長",
+          "detail": "俄烏雙方皆表示聖誕短暫停火大體有效，但克里姆林宮拒絕將停火延長兩週的提議。",
+          "sourceName": "BBC News",
+          "sourceUrl": "https://www.bbc.co.uk/news/articles/c6eww2r589vzo"
+        },
+        {
+          "date": "2026-12-24",
+          "title": "澤倫斯基與歐洲領袖呼籲延長停火，同時警告新一輪空襲風險",
+          "detail": "烏克蘭與歐洲多國領袖聯合呼籲延長停火並推動實質談判，但前線仍互控零星違規。",
+          "sourceName": "The Guardian",
+          "sourceUrl": "https://www.theguardian.com/world/2026/dec/24/zelenskyy-calls-for-two-week-christmas-ceasfire-between-ukraine-and-russia"
+        },
+        {
+          "date": "2026-12-18",
+          "title": "歐盟通過第 22 輪對俄制裁並延長至 2029 年",
+          "detail": "歐盟對外事務部（EEAS）宣布將對俄制裁延長三年，擴大打擊俄國金融通道、加密資產與能源出口收入。",
+          "sourceName": "EEAS",
+          "sourceUrl": "https://www.eeas.europa.eu/delegations/ukraine/22nd-package-sanctions-eu-extends-sanctions-three-more-years-and-cuts-russias-financial-networks_en?s=232"
+        }
+      ],
+      "unavailableMetrics": []
+    },
+    "iran": {
+      "title": "伊朗戰事與荷莫茲海峽",
+      "statusLevel": "high",
+      "statusLabel": "高度警戒",
+      "summary": "美以與伊朗衝突持續牽動中東能源命脈。截至 12 月下旬，荷莫茲海峽仍傳出油輪觸雷起火與沙烏地外海遇襲事件，海峽整體航運量遠低於常態水準，推升全球能源供給風險溢價。外交方面，卡達等調停方稱停戰協商出現進展，但雙方仍針對停火條件與航道安全僵持。",
+      "watchPoints": [
+        "軍事與航運安全：荷莫茲海峽油輪遇襲與水雷威脅，導致航運量大幅低於正常水準",
+        "外交談判：卡達等調停方持續斡旋美伊停戰協議，市場關注衝突是否降溫",
+        "市場連動：直接牽動布蘭特原油與黃金避險買盤"
+      ],
+      "timeline": [
+        {
+          "date": "2026-12-27",
+          "title": "沙烏地外海油輪遇襲、荷莫茲海峽船隻起火",
+          "detail": "半島電視台即時報導指出，區域軍事緊張持續外溢至波斯灣與沙烏地周邊海域，伊拉克同步進入高度戒備。",
+          "sourceName": "Al Jazeera",
+          "sourceUrl": "https://www.aljazeera.com/news/liveblog/2026/12/27/iran-war-live-israel-claims-killing-hezbollah-official-iraq-on-high-alert"
+        },
+        {
+          "date": "2026-12-26",
+          "title": "荷莫茲海峽多艘油輪疑似觸雷，航運量遠低於常態",
+          "detail": "伊朗宣稱再有油輪觸雷起火，全球原油與成品油經荷莫茲海峽的通行量持續受限。",
+          "sourceName": "IBTimes Australia",
+          "sourceUrl": "https://www.ibtimes.com.au/iran-fifth-tanker-fire-strait-hormuz-shipping-restricted-1881990"
+        },
+        {
+          "date": "2026-12-23",
+          "title": "卡達稱美伊停戰斡旋取得進展，油市評估替代管線與繞道空間",
+          "detail": "調停方表示正推動終結衝突的框架協商，同時國際能源分析機構評估原油貿易能否逐步適應海峽瓶頸。",
+          "sourceName": "Awani International",
+          "sourceUrl": "https://international.astroawani.com/global-news/qatar-says-mediators-make-progress-efforts-end-us-iran-war"
+        }
+      ],
+      "unavailableMetrics": [
+        {
+          "name": "荷莫茲海峽每日航運量（AIS 船次）",
+          "reason": "即時 AIS 油輪通行量屬付費航運資料庫（如 Kpler、Vortexa、MarineTraffic），尚無穩定免費公開 API。"
+        },
+        {
+          "name": "超大型油輪運費指數（VLCC / BDTI）",
+          "reason": "波羅的海原油運價指數（BDTI）與中東航線現貨運費為付費授權資料，尚無免費公開 API。"
+        }
+      ]
+    },
+    "taiwan_strait": {
+      "title": "台海局勢",
+      "statusLevel": "elevated",
+      "statusLabel": "持續關注",
+      "summary": "中國軍機與軍艦在台海周邊維持常態化高頻活動。依中山大學政治學研究所彙整之國防部每日通報，2026 年 12 月截至 27 日已累計偵獲 145 架次共機與 176 艘次共艦。台灣國防部指出北京未見減輕對台軍事壓力跡象，賴清德總統於聯合實彈演訓中重申「以實力求和平」立場。",
+      "watchPoints": [
+        "軍事活動：追蹤每日共機架次、逾越海峽中線/ADIZ 次數與共艦艘次（下方提供近 3 個月每日走勢圖）",
+        "三方聲明：台灣強調防衛韌性與聯合演訓，關注美中台高層互動與軍演動態",
+        "市場連動：同步觀察美元兌台幣、台股外資買賣超與台積電股價"
+      ],
+      "timeline": [
+        {
+          "date": "2026-12-27",
+          "title": "12 月累計共機 145 架次、共艦 176 艘次",
+          "detail": "中山大學台海監測系統彙整國防部每日資料顯示，12 月共機艦持續在台海周邊活動，海軍艦艇維持每日約 6–8 艘常態部署。",
+          "sourceName": "NSYSU Taiwan Strait Monitor",
+          "sourceUrl": "https://ips.nsysu.edu.tw/en/explore/strait/2026-12"
+        },
+        {
+          "date": "2026-12-24",
+          "title": "國防部長：中國未顯露減輕對台軍事壓力跡象",
+          "detail": "台灣國防高層在立法院指出，解放軍灰色地帶襲擾與聯合戰備警巡仍持續進行，國軍維持嚴密監控。",
+          "sourceName": "Focus Taiwan",
+          "sourceUrl": "https://focustaiwan.tw/politics/202612240015"
+        },
+        {
+          "date": "2026-12-24",
+          "title": "賴清德總統視察聯合實彈演訓，強調「以實力求和平」",
+          "detail": "總統重申強化國防自主與不對稱戰力，展現維護台海現狀與區域穩定的決心。",
+          "sourceName": "Focus Taiwan",
+          "sourceUrl": "https://focustaiwan.tw/politics/202612240013"
+        }
+      ],
+      "unavailableMetrics": [
+        {
+          "name": "台灣主權信用違約交換（Taiwan 5Y Sovereign CDS）",
+          "reason": "主權 CDS 屬場外交易（OTC）報價且台灣主權 CDS 成交量稀少，主要由 Bloomberg / S&P Global Markit 付費提供，無免費公開 API。"
+        }
+      ]
+    }
+  }
+}

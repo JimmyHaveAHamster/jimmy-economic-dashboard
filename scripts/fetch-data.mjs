@@ -1,0 +1,851 @@
+#!/usr/bin/env node
+/**
+ * Daily data fetcher for Jimmy's Global Economic Dashboard.
+ * Zero external npm dependencies (uses Node 20+ native fetch).
+ * Preserves last good data per indicator and marks stale if a source fails.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+const PUBLIC_DATA_DIR = path.join(ROOT, "public", "data");
+const INDICATORS_PATH = path.join(PUBLIC_DATA_DIR, "indicators.json");
+const NEWS_PATH = path.join(PUBLIC_DATA_DIR, "geopolitics-news.json");
+const GEO_SRC = path.join(ROOT, "data", "geopolitics.json");
+const GEO_DST = path.join(PUBLIC_DATA_DIR, "geopolitics.json");
+const CB_CAL_PATH = path.join(ROOT, "data", "central-bank-calendar.json");
+
+fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
+
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+function nowTaipeiISO() {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Taipei",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hour12: false
+  });
+  return fmt.format(now).replace(" ", "T") + "+08:00";
+}
+
+function loadPrevIndicators() {
+  try {
+    if (fs.existsSync(INDICATORS_PATH)) {
+      return JSON.parse(fs.readFileSync(INDICATORS_PATH, "utf8"));
+    }
+  } catch (e) {
+    console.warn("Could not read previous indicators.json:", e.message);
+  }
+  return { indicators: {} };
+}
+
+async function fetchText(url, timeoutMs = 15000, headers = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: { "User-Agent": UA, ...headers }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function fetchJson(url, timeoutMs = 15000, headers = {}) {
+  const text = await fetchText(url, timeoutMs, headers);
+  return JSON.parse(text);
+}
+
+// --- Yahoo Finance daily series (3 years) ---
+async function fetchYahoo(symbol) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=3y&interval=1d`;
+  const data = await fetchJson(url, 15000);
+  const res = data?.chart?.result?.[0];
+  if (!res) throw new Error("Empty Yahoo chart result");
+  const ts = res.timestamp || [];
+  const closes = res.indicators?.quote?.[0]?.close || [];
+  const series = [];
+  for (let i = 0; i < ts.length; i++) {
+    const v = closes[i];
+    if (v == null || !Number.isFinite(v)) continue;
+    const d = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+    if (series.length && series[series.length - 1].date === d) {
+      series[series.length - 1].value = Number(v.toFixed(4));
+    } else {
+      series.push({ date: d, value: Number(v.toFixed(4)) });
+    }
+  }
+  if (!series.length) throw new Error("No valid prices");
+  return {
+    series,
+    currency: res.meta?.currency || null,
+    symbol: res.meta?.symbol || symbol
+  };
+}
+
+// --- FRED CSV series ---
+async function fetchFred(seriesId, cosd = "2023-01-01") {
+  const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(seriesId)}&cosd=${cosd}`;
+  const text = await fetchText(url, 18000);
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2 || !lines[0].includes(",")) throw new Error("Unexpected FRED CSV format");
+  const series = [];
+  for (let i = 1; i < lines.length; i++) {
+    const [date, raw] = lines[i].split(",");
+    if (!date || !raw || raw === ".") continue;
+    const val = Number(raw);
+    if (!Number.isFinite(val)) continue;
+    series.push({ date: date.trim(), value: Number(val.toFixed(4)) });
+  }
+  if (!series.length) throw new Error("No valid FRED observations");
+  return series;
+}
+
+// --- ECB Data Portal CSV ---
+async function fetchEcbCsv(flowRef, key, startPeriod = "2023-01") {
+  const url = `https://data-api.ecb.europa.eu/service/data/${flowRef}/${key}?startPeriod=${startPeriod}&format=csvdata`;
+  const text = await fetchText(url, 18000);
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) throw new Error("Empty ECB CSV");
+  const headers = lines[0].split(",");
+  const tpIdx = headers.indexOf("TIME_PERIOD");
+  const valIdx = headers.indexOf("OBS_VALUE");
+  if (tpIdx < 0 || valIdx < 0) throw new Error("Missing ECB CSV columns");
+  const series = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",");
+    const tp = cols[tpIdx]?.trim();
+    const raw = cols[valIdx]?.trim();
+    if (!tp || !raw) continue;
+    const val = Number(raw);
+    if (!Number.isFinite(val)) continue;
+    const date = tp.length === 7 ? `${tp}-01` : tp;
+    series.push({ date, value: Number(val.toFixed(4)) });
+  }
+  series.sort((a, b) => a.date.localeCompare(b.date));
+  if (!series.length) throw new Error("No valid ECB observations");
+  return series;
+}
+
+// --- Taiwan Central Bank Discount Rate ---
+async function fetchTaiwanCbc() {
+  const html = await fetchText("https://www.cbc.gov.tw/tw/lp-370-1.html", 15000);
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const parsed = [];
+  for (const m of rows) {
+    const cols = [...m[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+      .map(c => c[1].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim());
+    if (cols.length >= 2 && /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(cols[0])) {
+      const [y, mo, d] = cols[0].split("/").map(s => s.padStart(2, "0"));
+      const val = Number(cols[1]);
+      if (Number.isFinite(val)) parsed.push({ date: `${y}-${mo}-${d}`, value: val });
+    }
+  }
+  if (!parsed.length) throw new Error("Could not parse CBC table");
+  parsed.sort((a, b) => a.date.localeCompare(b.date));
+  const latest = parsed[parsed.length - 1];
+  const prev = parsed.length >= 2 ? parsed[parsed.length - 2] : null;
+  return {
+    series: parsed.slice(-15),
+    latest: latest.value,
+    date: latest.date,
+    lastChangeBp: prev ? Number(((latest.value - prev.value) * 100).toFixed(1)) : null,
+    lastChangeDate: latest.date,
+    prevValue: prev ? prev.value : null
+  };
+}
+
+// --- TWSE Foreign Net Buying/Selling ---
+async function fetchTwseForeign() {
+  const data = await fetchJson("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", 15000);
+  if (data?.stat !== "OK" || !Array.isArray(data.data)) throw new Error("TWSE BFI82U not OK");
+  const dateRaw = String(data.date || "");
+  const date = dateRaw.length === 8 ? `${dateRaw.slice(0,4)}-${dateRaw.slice(4,6)}-${dateRaw.slice(6,8)}` : dateRaw;
+  // Find 外資及陸資(不含外資自營商)
+  const row = data.data.find(r => String(r[0]).includes("外資及陸資") && !String(r[0]).includes("外資自營商")) || data.data[3];
+  if (!row) throw new Error("Foreign investor row not found");
+  const netNtd = Number(String(row[3]).replace(/,/g, ""));
+  if (!Number.isFinite(netNtd)) throw new Error("Invalid net amount");
+  const netBillionNtd = Number((netNtd / 1e8).toFixed(2)); // 億元
+  return {
+    date,
+    latest: netBillionNtd,
+    unit: "億新台幣",
+    buyBillionNtd: Number((Number(String(row[1]).replace(/,/g, "")) / 1e8).toFixed(2)),
+    sellBillionNtd: Number((Number(String(row[2]).replace(/,/g, "")) / 1e8).toFixed(2)),
+    label: row[0]
+  };
+}
+
+// --- NSYSU Taiwan Strait Monitor (last 4 months daily PLA aircraft & naval vessels) ---
+async function fetchTaiwanStraitPla() {
+  const now = new Date();
+  const months = [];
+  for (let i = 3; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    months.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
+  }
+  const monthNames = { Jan:"01", Feb:"02", Mar:"03", Apr:"04", May:"05", Jun:"06", Jul:"07", Aug:"08", Sep:"09", Oct:"10", Nov:"11", Dec:"12" };
+  const rowsAll = [];
+  for (const ym of months) {
+    try {
+      let html = "";
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 25000);
+          try {
+            const r = await fetch(`https://ips.nsysu.edu.tw/en/explore/strait/${ym}`, { signal: ctrl.signal });
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            html = await r.text();
+            break;
+          } finally { clearTimeout(t); }
+        } catch (err) {
+          if (attempt === 1) throw err;
+          await new Promise(res => setTimeout(res, 800));
+        }
+      }
+      const trs = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+      for (const tr of trs) {
+        const cols = [...tr[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)]
+          .map(c => c[1].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim());
+        if (cols.length >= 4) {
+          const dm = cols[0].match(/^([A-Z][a-z]{2})\s+(\d{1,2}),\s+(\d{4})$/);
+          if (dm && monthNames[dm[1]]) {
+            const date = `${dm[3]}-${monthNames[dm[1]]}-${dm[2].padStart(2, "0")}`;
+            const aircraft = Number(cols[1].replace(/,/g, ""));
+            const adiz = Number(cols[2].replace(/,/g, ""));
+            const vessels = Number(cols[3].replace(/,/g, ""));
+            if (Number.isFinite(aircraft) && Number.isFinite(vessels)) {
+              rowsAll.push({ date, aircraft, adiz: Number.isFinite(adiz) ? adiz : 0, vessels });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn(`NSYSU ${ym} failed:`, e.message);
+    }
+  }
+  if (!rowsAll.length) throw new Error("No NSYSU Taiwan Strait rows parsed");
+  rowsAll.sort((a, b) => a.date.localeCompare(b.date));
+  // Deduplicate by date
+  const dedup = [];
+  for (const r of rowsAll) {
+    if (dedup.length && dedup[dedup.length - 1].date === r.date) dedup[dedup.length - 1] = r;
+    else dedup.push(r);
+  }
+  return dedup;
+}
+
+// --- EastMoney China Official Manufacturing PMI ---
+async function fetchChinaNbsPmi() {
+  const url = "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMY_PMI&columns=REPORT_DATE,MAKE_INDEX,NMAKE_INDEX&pageSize=36&sortColumns=REPORT_DATE&sortTypes=-1";
+  const d = await fetchJson(url, 25000);
+  const rows = d?.result?.data || [];
+  if (!rows.length) throw new Error("Empty EastMoney PMI");
+  const series = rows
+    .filter(r => r.REPORT_DATE && r.MAKE_INDEX != null)
+    .map(r => ({ date: String(r.REPORT_DATE).slice(0, 10), value: Number(r.MAKE_INDEX) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return series;
+}
+
+// --- EastMoney China 70-City New Home Prices YoY (average across reported cities) ---
+async function fetchChinaHousingPrices() {
+  // Fetch ~25 months * 70 cities = ~1750 rows across 4 pages of 500
+  const byMonth = new Map();
+  for (let page = 1; page <= 3; page++) {
+    const url = `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMY_HOUSE_PRICE&columns=REPORT_DATE,CITY,FIRST_COMHOUSE_SAME&pageSize=500&pageNumber=${page}&sortColumns=REPORT_DATE&sortTypes=-1`;
+    const d = await fetchJson(url, 15000);
+    const rows = d?.result?.data || [];
+    for (const r of rows) {
+      if (!r.REPORT_DATE || r.FIRST_COMHOUSE_SAME == null) continue;
+      const dt = String(r.REPORT_DATE).slice(0, 10);
+      const yoy = Number(r.FIRST_COMHOUSE_SAME) - 100;
+      if (!Number.isFinite(yoy)) continue;
+      if (!byMonth.has(dt)) byMonth.set(dt, []);
+      byMonth.get(dt).push(yoy);
+    }
+    if (rows.length < 500) break;
+  }
+  const series = [...byMonth.entries()]
+    .filter(([, arr]) => arr.length >= 30)
+    .map(([date, arr]) => ({
+      date,
+      value: Number((arr.reduce((s, x) => s + x, 0) / arr.length).toFixed(2))
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!series.length) throw new Error("No China 70-city housing price months");
+  return series;
+}
+
+// --- Helpers for metrics ---
+function pctChange(curr, prev) {
+  if (curr == null || prev == null || prev === 0) return null;
+  return Number((((curr - prev) / prev) * 100).toFixed(2));
+}
+
+function findValueDaysAgo(series, days) {
+  if (!series.length) return null;
+  const lastDate = new Date(series[series.length - 1].date + "T00:00:00Z");
+  const target = new Date(lastDate.getTime() - days * 86400000).toISOString().slice(0, 10);
+  for (let i = series.length - 1; i >= 0; i--) {
+    if (series[i].date <= target) return series[i].value;
+  }
+  return series[0].value;
+}
+
+function findYtdBase(series) {
+  if (!series.length) return null;
+  const year = series[series.length - 1].date.slice(0, 4);
+  const prevYearEnd = `${Number(year) - 1}-12-31`;
+  for (let i = series.length - 1; i >= 0; i--) {
+    if (series[i].date <= prevYearEnd) return series[i].value;
+  }
+  return series[0].value;
+}
+
+function computeMarketSummary(series) {
+  const n = series.length;
+  const latest = series[n - 1];
+  const prev = n >= 2 ? series[n - 2] : null;
+  return {
+    latest: latest.value,
+    date: latest.date,
+    dailyPct: prev ? pctChange(latest.value, prev.value) : null,
+    dailyDiff: prev ? Number((latest.value - prev.value).toFixed(4)) : null,
+    weeklyPct: pctChange(latest.value, findValueDaysAgo(series, 7)),
+    monthlyPct: pctChange(latest.value, findValueDaysAgo(series, 30)),
+    ytdPct: pctChange(latest.value, findYtdBase(series))
+  };
+}
+
+function computeYoYandMoM(indexSeries) {
+  const byYM = new Map(indexSeries.map(p => [p.date.slice(0, 7), p.value]));
+  const yoySeries = [];
+  for (let i = 0; i < indexSeries.length; i++) {
+    const p = indexSeries[i];
+    const [y, m] = p.date.slice(0, 7).split("-").map(Number);
+    const prevKey = `${y - 1}-${String(m).padStart(2, "0")}`;
+    const prevVal = byYM.get(prevKey);
+    if (prevVal != null && prevVal !== 0) {
+      yoySeries.push({ date: p.date, value: Number((((p.value - prevVal) / prevVal) * 100).toFixed(2)) });
+    }
+  }
+  const n = indexSeries.length;
+  const latestMoM = n >= 2 ? pctChange(indexSeries[n - 1].value, indexSeries[n - 2].value) : null;
+  const prevMoM = n >= 3 ? pctChange(indexSeries[n - 2].value, indexSeries[n - 3].value) : null;
+  const latestYoY = yoySeries.length ? yoySeries[yoySeries.length - 1].value : null;
+  const prevYoY = yoySeries.length >= 2 ? yoySeries[yoySeries.length - 2].value : null;
+  return {
+    yoySeries,
+    latest: latestYoY,
+    prevYoY,
+    latestMoM,
+    prevMoM,
+    date: indexSeries[n - 1]?.date || null
+  };
+}
+
+function nextMeetingAfter(meetings, todayStr) {
+  if (!Array.isArray(meetings)) return null;
+  return meetings.find(d => d >= todayStr) || null;
+}
+
+function detectPolicyLastChange(series) {
+  if (!series.length) return { latest: null, date: null, lastChangeBp: null, lastChangeDate: null };
+  const latest = series[series.length - 1];
+  let lastChangeDate = null;
+  let lastChangeBp = null;
+  for (let i = series.length - 1; i >= 1; i--) {
+    if (Math.abs(series[i].value - series[i - 1].value) > 0.0001) {
+      lastChangeDate = series[i].date;
+      lastChangeBp = Math.round((series[i].value - series[i - 1].value) * 100);
+      break;
+    }
+  }
+  return { latest: latest.value, date: latest.date, lastChangeBp, lastChangeDate };
+}
+
+// --- RSS automated geopolitical news ---
+function parseRssItems(xml, sourceName) {
+  const items = [];
+  const matches = [...xml.matchAll(/<item[^>]*>([\s\S]*?)<\/item>/gi)];
+  for (const m of matches) {
+    const block = m[1];
+    const getTag = (tag) => {
+      const r = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+      if (!r) return "";
+      return r[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+    };
+    const title = getTag("title");
+    const link = getTag("link");
+    const pubDate = getTag("pubDate");
+    if (title && link) {
+      items.push({ title, url: link, pubDate, source: sourceName });
+    }
+  }
+  return items;
+}
+
+async function fetchGeopoliticsNews() {
+  const feeds = [
+    { name: "BBC World", url: "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { name: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml" },
+    { name: "CNA 國際", url: "https://feeds.feedburner.com/rsscna/intworld" },
+    { name: "Focus Taiwan", url: "https://feeds.feedburner.com/rsscna/engnews" }
+  ];
+  const allItems = [];
+  await Promise.all(feeds.map(async (f) => {
+    try {
+      const xml = await fetchText(f.url, 12000);
+      allItems.push(...parseRssItems(xml, f.name));
+    } catch (e) {
+      console.warn(`RSS ${f.name} failed:`, e.message);
+    }
+  }));
+
+  const matchRegion = (text, regex) => regex.test(text);
+  const buckets = {
+    russia_ukraine: [],
+    iran: [],
+    taiwan_strait: []
+  };
+  const seen = new Set();
+  for (const item of allItems) {
+    if (seen.has(item.url)) continue;
+    seen.add(item.url);
+    const t = item.title;
+    if (matchRegion(t, /ukraine|russia|kremlin|zelensky|putin|烏克蘭|俄羅斯|俄烏/i)) {
+      buckets.russia_ukraine.push(item);
+    }
+    if (matchRegion(t, /iran|hormuz|tehran|hezbollah|persian gulf|伊朗|荷莫茲|荷姆茲/i)) {
+      buckets.iran.push(item);
+    }
+    if (matchRegion(t, /taiwan strait|pla |adiz|taiwan.*china|china.*taiwan|共機|共艦|台海|解放軍/i)) {
+      buckets.taiwan_strait.push(item);
+    }
+  }
+  for (const k of Object.keys(buckets)) {
+    buckets[k] = buckets[k].slice(0, 6);
+  }
+  return { updatedAt: nowTaipeiISO(), items: buckets };
+}
+
+// --- Main orchestrator ---
+async function main() {
+  const startedAt = nowTaipeiISO();
+  const todayStr = startedAt.slice(0, 10);
+  const prevData = loadPrevIndicators();
+  const prevMap = prevData.indicators || {};
+  const cbCal = JSON.parse(fs.readFileSync(CB_CAL_PATH, "utf8"));
+
+  const out = {
+    updatedAt: startedAt,
+    timezone: "Asia/Taipei",
+    indicators: {}
+  };
+
+  async function runTask(id, fn) {
+    try {
+      const result = await fn();
+      out.indicators[id] = { status: "live", stale: false, ...result };
+      console.log(`[OK]   ${id} (${result.date || "n/a"})`);
+    } catch (err) {
+      console.warn(`[FAIL] ${id}: ${err.message}`);
+      if (prevMap[id] && prevMap[id].status === "live") {
+        out.indicators[id] = {
+          ...prevMap[id],
+          stale: true,
+          staleReason: `更新失敗（${err.message}），暫時保留上次成功資料`,
+          lastAttemptAt: startedAt
+        };
+      } else {
+        out.indicators[id] = {
+          status: "unavailable",
+          stale: false,
+          reason: `資料來源暫時無法連線（${err.message}）`,
+          lastAttemptAt: startedAt
+        };
+      }
+    }
+  }
+
+  // 1. Yahoo Finance market symbols
+  const yahooDefs = [
+    ["sp500", "^GSPC", "Yahoo Finance (^GSPC)"],
+    ["qqq", "QQQ", "Yahoo Finance (QQQ)"],
+    ["dow", "^DJI", "Yahoo Finance (^DJI)"],
+    ["taiex", "^TWII", "Yahoo Finance (^TWII)"],
+    ["tsmc", "2330.TW", "Yahoo Finance (2330.TW)"],
+    ["csi300", "000300.SS", "Yahoo Finance (000300.SS)"],
+    ["hsi", "^HSI", "Yahoo Finance (^HSI)"],
+    ["stoxx600", "^STOXX", "Yahoo Finance (^STOXX)"],
+    ["dxy", "DX-Y.NYB", "Yahoo Finance (DX-Y.NYB)"],
+    ["usdtwd", "TWD=X", "Yahoo Finance (TWD=X)"],
+    ["usdcnh", "CNH=X", "Yahoo Finance (CNH=X)"],
+    ["eurusd", "EURUSD=X", "Yahoo Finance (EURUSD=X)"],
+    ["brent", "BZ=F", "Yahoo Finance (BZ=F)"],
+    ["gold", "GC=F", "Yahoo Finance (GC=F)"],
+    ["wti", "CL=F", "Yahoo Finance (CL=F)"],
+    ["copper", "HG=F", "Yahoo Finance (HG=F)"],
+    ["ttf_gas", "TTF=F", "Yahoo Finance (TTF=F)"],
+    ["wheat", "ZW=F", "Yahoo Finance (ZW=F)"],
+    ["vix", "^VIX", "Yahoo Finance (^VIX)"]
+  ];
+
+  // Run in batches of 6 to be polite to APIs
+  for (let i = 0; i < yahooDefs.length; i += 6) {
+    const chunk = yahooDefs.slice(i, i + 6);
+    await Promise.all(chunk.map(([id, sym, source]) =>
+      runTask(id, async () => {
+        const { series, currency } = await fetchYahoo(sym);
+        return { source, currency, ...computeMarketSummary(series), series };
+      })
+    ));
+  }
+
+  // 2. FRED & ECB & Taiwan & China macro
+  await Promise.all([
+    runTask("fed_funds", async () => {
+      const [upper, lower] = await Promise.all([fetchFred("DFEDTARU"), fetchFred("DFEDTARL")]);
+      const info = detectPolicyLastChange(upper);
+      const lowLatest = lower[lower.length - 1]?.value;
+      return {
+        source: "FRED (DFEDTARL / DFEDTARU)",
+        latest: info.latest,
+        rangeText: lowLatest != null ? `${lowLatest.toFixed(2)}% – ${info.latest.toFixed(2)}%` : `${info.latest.toFixed(2)}%`,
+        date: info.date,
+        lastChangeBp: info.lastChangeBp,
+        lastChangeDate: info.lastChangeDate,
+        nextMeeting: nextMeetingAfter(cbCal.fed.meetings2027, todayStr),
+        nextMeetingNote: cbCal.fed.taipeiNote,
+        series: upper
+      };
+    }),
+    runTask("taiwan_cbc_rate", async () => {
+      const cbc = await fetchTaiwanCbc();
+      return {
+        source: "台灣中央銀行 (cbc.gov.tw)",
+        ...cbc,
+        nextMeeting: nextMeetingAfter(cbCal.taiwan_cbc.meetings2027, todayStr),
+        nextMeetingNote: cbCal.taiwan_cbc.taipeiNote
+      };
+    }),
+    runTask("ecb_dfr", async () => {
+      const series = await fetchFred("ECBDFR");
+      const info = detectPolicyLastChange(series);
+      return {
+        source: "FRED / ECB (ECBDFR)",
+        ...info,
+        nextMeeting: nextMeetingAfter(cbCal.ecb.meetings2027, todayStr),
+        nextMeetingNote: cbCal.ecb.taipeiNote,
+        series
+      };
+    }),
+    runTask("us_2y", async () => {
+      const series = await fetchFred("DGS2");
+      const n = series.length;
+      const latest = series[n - 1];
+      const prev = series[n - 2];
+      const m1 = findValueDaysAgo(series, 30);
+      return {
+        source: "FRED (DGS2)",
+        latest: latest.value,
+        date: latest.date,
+        dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+        monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
+        series
+      };
+    }),
+    runTask("us_10y", async () => {
+      const series = await fetchFred("DGS10");
+      const n = series.length;
+      const latest = series[n - 1];
+      const prev = series[n - 2];
+      const m1 = findValueDaysAgo(series, 30);
+      return {
+        source: "FRED (DGS10)",
+        latest: latest.value,
+        date: latest.date,
+        dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+        monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
+        series
+      };
+    }),
+    runTask("us_10y2y", async () => {
+      const series = await fetchFred("T10Y2Y");
+      const n = series.length;
+      const latest = series[n - 1];
+      const prev = series[n - 2];
+      return {
+        source: "FRED (T10Y2Y)",
+        latest: latest.value,
+        latestBp: Math.round(latest.value * 100),
+        date: latest.date,
+        dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+        series
+      };
+    })
+  ]);
+
+  await Promise.all([
+    runTask("de_10y", async () => {
+      const series = await fetchEcbCsv("IRS", "M.DE.L.L40.CI.0000.EUR.N.Z", "2023-01");
+      const n = series.length;
+      const latest = series[n - 1];
+      const prev = series[n - 2];
+      return {
+        source: "ECB Data Portal (德國 10 年公債月度殖利率)",
+        isProxy: true,
+        proxyNote: "採用歐洲央行官方月度長期公債殖利率（無免費穩定日頻報價）",
+        latest: latest.value,
+        date: latest.date,
+        monthlyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+        series
+      };
+    }),
+    runTask("it_10y", async () => {
+      const series = await fetchEcbCsv("IRS", "M.IT.L.L40.CI.0000.EUR.N.Z", "2023-01");
+      const latest = series[series.length - 1];
+      return {
+        source: "ECB Data Portal (義大利 10 年公債月度殖利率)",
+        isProxy: true,
+        proxyNote: "採用歐洲央行官方月度長期公債殖利率",
+        latest: latest.value,
+        date: latest.date,
+        series
+      };
+    }),
+    runTask("us_core_pce", async () => {
+      const idx = await fetchFred("PCEPILFE", "2022-01-01");
+      const calc = computeYoYandMoM(idx);
+      return { source: "FRED / BEA (PCEPILFE)", ...calc, series: calc.yoySeries };
+    }),
+    runTask("us_cpi", async () => {
+      const idx = await fetchFred("CPIAUCSL", "2022-01-01");
+      const calc = computeYoYandMoM(idx);
+      return { source: "FRED / BLS (CPIAUCSL)", ...calc, series: calc.yoySeries };
+    }),
+    runTask("ea_hicp", async () => {
+      const idx = await fetchFred("CP0000EZ19M086NEST", "2022-01-01");
+      const calc = computeYoYandMoM(idx);
+      return { source: "FRED / Eurostat (CP0000EZ19M086NEST)", ...calc, series: calc.yoySeries };
+    }),
+    runTask("us_nfp", async () => {
+      const raw = await fetchFred("PAYEMS", "2022-06-01");
+      const additions = [];
+      for (let i = 1; i < raw.length; i++) {
+        const diff = Math.round(raw[i].value - raw[i - 1].value);
+        additions.push({ date: raw[i].date, value: diff });
+      }
+      // 3-month moving average
+      const ma3 = additions.map((p, idx) => {
+        const slice = additions.slice(Math.max(0, idx - 2), idx + 1);
+        const avg = Math.round(slice.reduce((s, x) => s + x.value, 0) / slice.length);
+        return { date: p.date, value: avg };
+      });
+      const latest = additions[additions.length - 1];
+      const prev = additions[additions.length - 2];
+      return {
+        source: "FRED / BLS (PAYEMS 月增千人)",
+        latest: latest.value,
+        prevValue: prev?.value ?? null,
+        ma3Latest: ma3[ma3.length - 1]?.value ?? null,
+        date: latest.date,
+        series: additions,
+        ma3Series: ma3
+      };
+    })
+  ]);
+
+  await Promise.all([
+    runTask("us_unemployment", async () => {
+      const series = await fetchFred("UNRATE", "2023-01-01");
+      const latest = series[series.length - 1];
+      const prev = series[series.length - 2];
+      return {
+        source: "FRED / BLS (UNRATE)",
+        latest: latest.value,
+        prevValue: prev?.value ?? null,
+        date: latest.date,
+        series
+      };
+    }),
+    runTask("us_jobless_claims", async () => {
+      const [icsa, ic4] = await Promise.all([
+        fetchFred("ICSA", "2023-01-01"),
+        fetchFred("IC4WSA", "2023-01-01")
+      ]);
+      const latest = icsa[icsa.length - 1];
+      const prev = icsa[icsa.length - 2];
+      const avg4 = ic4[ic4.length - 1];
+      return {
+        source: "FRED / DOL (ICSA & IC4WSA)",
+        latest: latest.value,
+        prevValue: prev?.value ?? null,
+        avg4w: avg4?.value ?? null,
+        date: latest.date,
+        series: icsa,
+        avg4wSeries: ic4
+      };
+    }),
+    runTask("us_hy_spread", async () => {
+      const series = await fetchFred("BAMLH0A0HYM2", "2023-01-01");
+      const latest = series[series.length - 1];
+      const prev = series[series.length - 2];
+      const m1 = findValueDaysAgo(series, 30);
+      return {
+        source: "FRED / ICE BofA (BAMLH0A0HYM2)",
+        latest: latest.value,
+        latestBp: Math.round(latest.value * 100),
+        date: latest.date,
+        dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+        monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
+        series
+      };
+    }),
+    runTask("china_nbs_pmi", async () => {
+      const series = await fetchChinaNbsPmi();
+      const latest = series[series.length - 1];
+      const prev = series[series.length - 2];
+      return {
+        source: "中國國家統計局 / 東方財富 (官方製造業 PMI)",
+        latest: latest.value,
+        prevValue: prev?.value ?? null,
+        date: latest.date,
+        series
+      };
+    }),
+    runTask("china_housing_prices", async () => {
+      const series = await fetchChinaHousingPrices();
+      const latest = series[series.length - 1];
+      const prev = series[series.length - 2];
+      return {
+        source: "中國國家統計局 70 大中城市新建商品住宅價格年增率均值 (東方財富)",
+        isProxy: true,
+        proxyNote: "以 70 城新建商品住宅年增率簡單平均呈現整體房價走勢",
+        latest: latest.value,
+        prevValue: prev?.value ?? null,
+        date: latest.date,
+        series
+      };
+    }),
+    runTask("twse_foreign_net", async () => {
+      const tw = await fetchTwseForeign();
+      return { source: "台灣證券交易所 (TWSE BFI82U)", ...tw };
+    }),
+    runTask("taiwan_strait_pla", async () => {
+      const rows = await fetchTaiwanStraitPla();
+      const last30 = rows.slice(-30);
+      const latest = rows[rows.length - 1];
+      return {
+        source: "國立中山大學政治學研究所 Taiwan Strait Monitor (彙整國防部每日通報)",
+        date: latest.date,
+        latestAircraft: latest.aircraft,
+        latestVessels: latest.vessels,
+        last30AircraftSum: last30.reduce((s, r) => s + r.aircraft, 0),
+        last30VesselsSum: last30.reduce((s, r) => s + r.vessels, 0),
+        series: rows
+      };
+    })
+  ]);
+
+  // Derived spreads: Italy-Germany 10Y spread, Germany-US 10Y spread, WTI-Brent spread
+  if (out.indicators.it_10y?.status === "live" && out.indicators.de_10y?.status === "live") {
+    const deMap = new Map(out.indicators.de_10y.series.map(p => [p.date, p.value]));
+    const spreadSeries = out.indicators.it_10y.series
+      .filter(p => deMap.has(p.date))
+      .map(p => ({ date: p.date, value: Math.round((p.value - deMap.get(p.date)) * 100) }));
+    if (spreadSeries.length) {
+      const latest = spreadSeries[spreadSeries.length - 1];
+      const prev = spreadSeries[spreadSeries.length - 2];
+      out.indicators.it_de_spread = {
+        status: "live",
+        stale: false,
+        isProxy: true,
+        proxyNote: "以 ECB 官方月度 10 年公債殖利率相減計算（基點）",
+        source: "ECB Data Portal (IT 10Y - DE 10Y)",
+        latest: latest.value,
+        date: latest.date,
+        monthlyBp: prev ? latest.value - prev.value : null,
+        series: spreadSeries
+      };
+    }
+  }
+
+  if (out.indicators.de_10y?.status === "live" && out.indicators.us_10y?.status === "live") {
+    const diffBp = Math.round((out.indicators.de_10y.latest - out.indicators.us_10y.latest) * 100);
+    out.indicators.de_10y.spreadVsUsBp = diffBp;
+  }
+
+  if (out.indicators.wti?.status === "live" && out.indicators.brent?.status === "live") {
+    out.indicators.wti.spreadVsBrent = Number((out.indicators.wti.latest - out.indicators.brent.latest).toFixed(2));
+  }
+
+  // Explicitly document indicators without a free reliable automated API (never fabricated)
+  const unavailableDefs = {
+    us_ism_pmi: {
+      status: "unavailable",
+      reason: "美國 ISM 製造業 PMI 受著作權授權限制，FRED 與 DBnomics 已停止提供即時更新，尚無免費穩定公開 API。"
+    },
+    ea_mfg_pmi: {
+      status: "unavailable",
+      reason: "歐元區 S&P Global / HCOB 製造業 PMI 屬付費授權數據，尚無免費穩定公開 API。"
+    },
+    china_caixin_pmi: {
+      status: "unavailable",
+      reason: "中國財新（S&P Global）製造業 PMI 屬付費授權數據，尚無免費穩定公開 API；目前以中國官方製造業 PMI 呈現。"
+    },
+    taiwan_export_orders: {
+      status: "unavailable",
+      reason: "經濟部統計處外銷訂單月度時間序列尚未提供免驗證結構化 JSON/CSV 開放 API。"
+    },
+    taiwan_exports: {
+      status: "unavailable",
+      reason: "財政部海關進出口貿易統計月度年增率尚未提供免驗證結構化 JSON/CSV 開放 API。"
+    },
+    china_tsf: {
+      status: "unavailable",
+      reason: "中國人民銀行社會融資規模增量（TSF）尚無穩定免費免金鑰 JSON/CSV API。"
+    },
+    china_new_home_sales: {
+      status: "unavailable",
+      reason: "中國國家統計局商品房銷售面積/金額月度介面封鎖海外雲端 IP（403），尚無穩定免費替代 API。"
+    }
+  };
+
+  for (const [k, v] of Object.entries(unavailableDefs)) {
+    out.indicators[k] = v;
+  }
+
+  // Fetch automated RSS news for geopolitics
+  const news = await fetchGeopoliticsNews();
+
+  // Save outputs
+  fs.writeFileSync(INDICATORS_PATH, JSON.stringify(out, null, 2), "utf8");
+  fs.writeFileSync(NEWS_PATH, JSON.stringify(news, null, 2), "utf8");
+  if (fs.existsSync(GEO_SRC)) {
+    fs.copyFileSync(GEO_SRC, GEO_DST);
+  }
+
+  const counts = Object.values(out.indicators).reduce((acc, v) => {
+    acc[v.status] = (acc[v.status] || 0) + 1;
+    if (v.stale) acc.stale++;
+    return acc;
+  }, { live: 0, unavailable: 0, stale: 0 });
+
+  console.log(`\nDone at ${startedAt}. Live: ${counts.live}, Stale: ${counts.stale}, Unavailable: ${counts.unavailable}`);
+}
+
+main().catch(err => {
+  console.error("Fatal error:", err);
+  process.exit(1);
+});
