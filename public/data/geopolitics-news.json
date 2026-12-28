@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-28T11:09:15+08:00",
+  "updatedAt": "2026-12-29T07:49:37+08:00",
   "items": {
     "russia_ukraine": [
       {
@@ -7,15 +7,15 @@
         "url": "https://www.bbc.co.uk/news/articles/cx2447z85m8do?at_medium=RSS&at_campaign=rss",
         "pubDate": "Sun, 27 Dec 2026 23:05:52 GMT",
         "source": "BBC World"
+      },
+      {
+        "title": "Russian strikes kill 8 in Ukraine as Putin confirms missile entered Finland",
+        "url": "https://www.aljazeera.com/news/2026/12/28/russian-strikes-kill-8-in-ukraine-as-putin-confirms-missile-entered-finland?traffic_source=rss",
+        "pubDate": "Mon, 28 Dec 2026 18:15:48 +0000",
+        "source": "Al Jazeera"
       }
     ],
     "iran": [
-      {
-        "title": "Iran war live: Explosions hit Beirut’s Hay Madi amid Hezbollah protests",
-        "url": "https://www.aljazeera.com/news/liveblog/2026/12/28/iran-war-live-tehran-to-boost-defence-spending-claims-to-down-us-drone?traffic_source=rss",
-        "pubDate": "Mon, 28 Dec 2026 00:00:00 +0000",
-        "source": "Al Jazeera"
-      },
       {
         "title": "Funeral held for Hezbollah commander killed in Israeli strike",
         "url": "https://www.bbc.co.uk/news/articles/cw5yy4l24873o?at_medium=RSS&at_campaign=rss",
@@ -23,31 +23,25 @@
         "source": "BBC World"
       },
       {
-        "title": "'This is a show of defiance': Crowds gather for Hezbollah commander's funeral procession",
-        "url": "https://www.bbc.co.uk/news/videos/cmjrr8nyyrjyo?at_medium=RSS&at_campaign=rss",
-        "pubDate": "Sun, 27 Dec 2026 16:40:24 GMT",
-        "source": "BBC World"
-      },
-      {
-        "title": "川普稱美國有機會解放古巴　警告伊朗勿跨越危險界線",
-        "url": "https://www.cna.com.tw/news/aopl/202612280030.aspx",
-        "pubDate": "Mon, 28 Dec 2026 10:07:34 +0800",
-        "source": "CNA 國際"
-      },
-      {
-        "title": "美伊開戰近10個月　伊朗稱核活動「比以前更強大」",
-        "url": "https://www.cna.com.tw/news/aopl/202612280021.aspx",
-        "pubDate": "Mon, 28 Dec 2026 09:10:15 +0800",
-        "source": "CNA 國際"
-      },
-      {
-        "title": "紐時：美軍機密報告揭伊朗戰爭失誤　不改恐難贏中國",
-        "url": "https://www.cna.com.tw/news/aopl/202612280002.aspx",
-        "pubDate": "Mon, 28 Dec 2026 00:53:25 +0800",
-        "source": "CNA 國際"
+        "title": "Al Jazeera visits a cafe overlooking the battle for Hormuz",
+        "url": "https://www.aljazeera.com/video/newsfeed/2026/12/28/al-jazeera-visits-a-cafe-overlooking-the-battle-for-hormuz?traffic_source=rss",
+        "pubDate": "Mon, 28 Dec 2026 16:45:53 +0000",
+        "source": "Al Jazeera"
       }
     ],
     "taiwan_strait": [
+      {
+        "title": "Taiwan pushes back against Trump's reported claim that it is part of China",
+        "url": "https://focustaiwan.tw/politics/202612280007",
+        "pubDate": "Mon, 28 Dec 2026 13:21:27 +0800",
+        "source": "Focus Taiwan"
+      },
+      {
+        "title": "U.S. opposes China's maritime operations east of Taiwan",
+        "url": "https://focustaiwan.tw/politics/202612280006",
+        "pubDate": "Mon, 28 Dec 2026 11:53:24 +0800",
+        "source": "Focus Taiwan"
+      },
       {
         "title": "U.S. imports from Taiwan top China's for 1st time in 34 years",
         "url": "https://focustaiwan.tw/business/202612270008",
@@ -64,12 +58,6 @@
         "title": "Taiwan condemns China's maritime operations in waters to its east",
         "url": "https://focustaiwan.tw/politics/202612270005",
         "pubDate": "Sun, 27 Dec 2026 14:56:33 +0800",
-        "source": "Focus Taiwan"
-      },
-      {
-        "title": "Taiwan condemns São Tomé and Príncipe's 'one-China' statement",
-        "url": "https://focustaiwan.tw/politics/202612260010",
-        "pubDate": "Sat, 26 Dec 2026 16:06:43 +0800",
         "source": "Focus Taiwan"
       }
     ]
