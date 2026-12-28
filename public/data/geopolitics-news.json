@@ -1,27 +1,21 @@
 {
-  "updatedAt": "2026-12-28T07:54:20+08:00",
+  "updatedAt": "2026-12-28T11:09:15+08:00",
   "items": {
     "russia_ukraine": [
       {
-        "title": "Finland accuses Russia of new airspace violation, days after shooting down suspected missile",
-        "url": "https://www.bbc.co.uk/news/articles/cmq55l7xl5qpo?at_medium=RSS&at_campaign=rss",
-        "pubDate": "Sat, 26 Dec 2026 16:48:08 GMT",
+        "title": "Zelensky hails strike on Russia using only Ukrainian ballistic and cruise missiles",
+        "url": "https://www.bbc.co.uk/news/articles/cx2447z85m8do?at_medium=RSS&at_campaign=rss",
+        "pubDate": "Sun, 27 Dec 2026 23:05:52 GMT",
         "source": "BBC World"
-      },
-      {
-        "title": "Estonian FM Tsahkna: ‘Putin is boiling Europe like a frog’",
-        "url": "https://www.aljazeera.com/video/the-bottom-line/2026/12/27/estonian-fm-tsahkna-putin-is-boiling-europe-like-a?traffic_source=rss",
-        "pubDate": "Sun, 27 Dec 2026 17:00:00 +0000",
-        "source": "Al Jazeera"
-      },
-      {
-        "title": "Russian attacks kill at least 13 across Ukraine",
-        "url": "https://www.aljazeera.com/news/2026/12/27/russian-attacks-kill-at-least-12-across-ukraine?traffic_source=rss",
-        "pubDate": "Sun, 27 Dec 2026 16:30:35 +0000",
-        "source": "Al Jazeera"
       }
     ],
     "iran": [
+      {
+        "title": "Iran war live: Explosions hit Beirut’s Hay Madi amid Hezbollah protests",
+        "url": "https://www.aljazeera.com/news/liveblog/2026/12/28/iran-war-live-tehran-to-boost-defence-spending-claims-to-down-us-drone?traffic_source=rss",
+        "pubDate": "Mon, 28 Dec 2026 00:00:00 +0000",
+        "source": "Al Jazeera"
+      },
       {
         "title": "Funeral held for Hezbollah commander killed in Israeli strike",
         "url": "https://www.bbc.co.uk/news/articles/cw5yy4l24873o?at_medium=RSS&at_campaign=rss",
@@ -35,28 +29,22 @@
         "source": "BBC World"
       },
       {
+        "title": "川普稱美國有機會解放古巴　警告伊朗勿跨越危險界線",
+        "url": "https://www.cna.com.tw/news/aopl/202612280030.aspx",
+        "pubDate": "Mon, 28 Dec 2026 10:07:34 +0800",
+        "source": "CNA 國際"
+      },
+      {
+        "title": "美伊開戰近10個月　伊朗稱核活動「比以前更強大」",
+        "url": "https://www.cna.com.tw/news/aopl/202612280021.aspx",
+        "pubDate": "Mon, 28 Dec 2026 09:10:15 +0800",
+        "source": "CNA 國際"
+      },
+      {
         "title": "紐時：美軍機密報告揭伊朗戰爭失誤　不改恐難贏中國",
         "url": "https://www.cna.com.tw/news/aopl/202612280002.aspx",
         "pubDate": "Mon, 28 Dec 2026 00:53:25 +0800",
         "source": "CNA 國際"
-      },
-      {
-        "title": "Wartime budget leaves Iranian workers facing runaway inflation",
-        "url": "https://www.aljazeera.com/economy/2026/12/27/wartime-budget-leaves-iranian-workers-facing-runaway-inflation?traffic_source=rss",
-        "pubDate": "Sun, 27 Dec 2026 17:54:48 +0000",
-        "source": "Al Jazeera"
-      },
-      {
-        "title": "Hezbollah holds funeral for commander killed in Israeli strike",
-        "url": "https://www.aljazeera.com/video/newsfeed/2026/12/27/hezbollah-holds-funeral-for-commander-killed-in-israeli-strike?traffic_source=rss",
-        "pubDate": "Sun, 27 Dec 2026 16:17:30 +0000",
-        "source": "Al Jazeera"
-      },
-      {
-        "title": "Sailors killed and oil spills mount as Iran war engulfs Hormuz",
-        "url": "https://www.aljazeera.com/video/newsfeed/2026/12/27/sailors-killed-and-oil-spills-mount-as-iran-war-engulfs-hormuz?traffic_source=rss",
-        "pubDate": "Sun, 27 Dec 2026 15:06:02 +0000",
-        "source": "Al Jazeera"
       }
     ],
     "taiwan_strait": [
