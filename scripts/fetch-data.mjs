@@ -19,6 +19,10 @@ const GEO_SRC = path.join(ROOT, "data", "geopolitics.json");
 const GEO_ARCHIVE = path.join(ROOT, "data", "geopolitics-archive.json");
 const GEO_DST = path.join(PUBLIC_DATA_DIR, "geopolitics.json");
 const CB_CAL_PATH = path.join(ROOT, "data", "central-bank-calendar.json");
+const FRED_CACHE_PATH = path.join(ROOT, "data", "fred-cache.json");
+const FRED_CACHE_SKIP_DIRECT_HOURS = 36;
+const FRED_CACHE_STALE_HOURS = 72;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
 
@@ -585,6 +589,184 @@ export function isTruncatedSeries(prevSeries, nextSeries) {
   return nextSeries.length < minAllowed;
 }
 
+export function getNewestObservationDate(item) {
+  if (!item || typeof item !== "object") return null;
+  let best = (typeof item.date === "string" && ISO_DATE_RE.test(item.date)) ? item.date : null;
+  if (Array.isArray(item.series)) {
+    for (const p of item.series) {
+      if (p && typeof p.date === "string" && ISO_DATE_RE.test(p.date)) {
+        if (!best || p.date > best) best = p.date;
+      }
+    }
+  }
+  return best;
+}
+
+export function isOlderObservation(prevItem, nextItem) {
+  if (!prevItem || prevItem.status !== "live") return false;
+  const prevDate = getNewestObservationDate(prevItem);
+  const nextDate = getNewestObservationDate(nextItem);
+  if (!prevDate || !nextDate) return false;
+  return nextDate < prevDate;
+}
+
+export function loadFredCache(cachePath = FRED_CACHE_PATH) {
+  try {
+    if (!fs.existsSync(cachePath)) return null;
+    const parsed = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+    if (!parsed || typeof parsed !== "object" || !parsed.series || typeof parsed.series !== "object") {
+      console.warn("[fred-cache] Malformed cache structure; ignoring cache.");
+      return null;
+    }
+    return parsed;
+  } catch (err) {
+    console.warn(`[fred-cache] Could not load cache (${err.message}); ignoring cache.`);
+    return null;
+  }
+}
+
+export function getCachedFredSeries(cache, seriesId, nowMs = Date.now()) {
+  const entry = cache?.series?.[seriesId];
+  if (!entry || !Array.isArray(entry.observations) || entry.observations.length === 0) return null;
+  const observations = [];
+  for (const p of entry.observations) {
+    if (!p || typeof p.date !== "string" || !ISO_DATE_RE.test(p.date)) return null;
+    const val = Number(p.value);
+    if (!Number.isFinite(val)) return null;
+    observations.push({ date: p.date, value: val });
+  }
+  observations.sort((a, b) => a.date.localeCompare(b.date));
+  const fetchedAt = (typeof entry.fetchedAt === "string" && entry.fetchedAt)
+    ? entry.fetchedAt
+    : (typeof cache?.fetchedAt === "string" && cache.fetchedAt ? cache.fetchedAt : null);
+  const fetchedMs = fetchedAt ? Date.parse(fetchedAt) : NaN;
+  const ageHours = Number.isFinite(fetchedMs) ? Math.max(0, (nowMs - fetchedMs) / 3600000) : Infinity;
+  return {
+    observations,
+    fetchedAt,
+    latestDate: observations[observations.length - 1].date,
+    ageHours
+  };
+}
+
+export async function resolveFredBackedIndicator({
+  seriesSpecs,
+  fredSource,
+  buildFromFred,
+  extraDirectSource = null,
+  cache = null,
+  nowMs = Date.now(),
+  startedAt = nowTaipeiISO(),
+  fredFetcher = fetchFred
+}) {
+  const candidates = [];
+
+  // 1. Evaluate cached FRED series
+  let cacheCandidate = null;
+  const cachedEntries = seriesSpecs.map(s => ({ spec: s, entry: getCachedFredSeries(cache, s.id, nowMs) }));
+  if (cachedEntries.every(x => x.entry !== null)) {
+    const seriesMap = {};
+    let maxAgeHours = 0;
+    let oldestFetchedAt = null;
+    let oldestFetchedMs = Infinity;
+    for (const { spec, entry } of cachedEntries) {
+      seriesMap[spec.id] = entry.observations;
+      if (entry.ageHours > maxAgeHours) maxAgeHours = entry.ageHours;
+      const ms = entry.fetchedAt ? Date.parse(entry.fetchedAt) : NaN;
+      if (Number.isFinite(ms) && ms < oldestFetchedMs) {
+        oldestFetchedMs = ms;
+        oldestFetchedAt = entry.fetchedAt;
+      } else if (!oldestFetchedAt && entry.fetchedAt) {
+        oldestFetchedAt = entry.fetchedAt;
+      }
+    }
+    const primaryDate = cachedEntries[0].entry.latestDate;
+    cacheCandidate = {
+      kind: "fred-cache",
+      priority: 2,
+      date: primaryDate,
+      ageHours: maxAgeHours,
+      fredFetchedAt: oldestFetchedAt,
+      seriesMap
+    };
+    candidates.push(cacheCandidate);
+  }
+
+  // 2. Direct FRED attempt (skipped when cache was fetched within ~36 hours)
+  let directFredErr = null;
+  let directFredWorked = false;
+  const skipDirectFred = Boolean(cacheCandidate && cacheCandidate.ageHours <= FRED_CACHE_SKIP_DIRECT_HOURS);
+  if (!skipDirectFred) {
+    try {
+      const seriesMap = {};
+      for (const spec of seriesSpecs) {
+        seriesMap[spec.id] = await fredFetcher(spec.id, spec.cosd);
+      }
+      const primaryObs = seriesMap[seriesSpecs[0].id];
+      candidates.push({
+        kind: "fred-direct",
+        priority: 1,
+        date: primaryObs[primaryObs.length - 1].date,
+        fredFetchedAt: startedAt,
+        seriesMap
+      });
+      directFredWorked = true;
+    } catch (err) {
+      directFredErr = err;
+    }
+  }
+
+  // 3. Optional non-FRED direct source (e.g. DBnomics BEA Core PCE)
+  let extraDirectErr = null;
+  let extraDirectWorked = false;
+  if (extraDirectSource) {
+    try {
+      const res = await extraDirectSource.fetch();
+      if (res && res.date && res.payload) {
+        candidates.push({
+          kind: "extra-direct",
+          priority: 3,
+          date: res.date,
+          payload: res.payload
+        });
+        extraDirectWorked = true;
+      }
+    } catch (err) {
+      extraDirectErr = err;
+      console.warn(`${extraDirectSource.label} failed:`, err.message);
+    }
+  }
+
+  if (!candidates.length) {
+    throw directFredErr || extraDirectErr || new Error("No valid data source available");
+  }
+
+  // Pick whichever valid source has the newest observation date (tie-break: fred-direct > fred-cache > extra-direct)
+  candidates.sort((a, b) => {
+    const cmp = b.date.localeCompare(a.date);
+    return cmp !== 0 ? cmp : a.priority - b.priority;
+  });
+
+  const winner = candidates[0];
+  const anyDirectWorked = directFredWorked || extraDirectWorked;
+
+  if (winner.kind === "extra-direct") {
+    return { ...winner.payload, stale: false };
+  }
+
+  const isOverdueCache = winner.kind === "fred-cache" && winner.ageHours > FRED_CACHE_STALE_HOURS && !anyDirectWorked;
+  const meta = {
+    source: fredSource,
+    ...(winner.fredFetchedAt ? { fredFetchedAt: winner.fredFetchedAt } : {}),
+    stale: isOverdueCache,
+    ...(isOverdueCache ? {
+      staleReason: `FRED 快取已超過 ${FRED_CACHE_STALE_HOURS} 小時（上次抓取：${winner.fredFetchedAt || "未知"}），且直接來源失敗（${directFredErr?.message || extraDirectErr?.message || "連線失敗"}）`,
+      lastAttemptAt: startedAt
+    } : {})
+  };
+  return buildFromFred(winner.seriesMap, meta);
+}
+
 // --- RSS automated geopolitical news ---
 function parseRssItems(xml, sourceName) {
   const items = [];
@@ -645,6 +827,8 @@ async function main() {
   const prevData = loadPrevIndicators();
   const prevMap = prevData.indicators || {};
   const cbCal = JSON.parse(fs.readFileSync(CB_CAL_PATH, "utf8"));
+  const fredCache = loadFredCache();
+  const nowMs = Date.now();
 
   const out = {
     updatedAt: startedAt,
@@ -658,8 +842,18 @@ async function main() {
       if (isTruncatedSeries(prevMap[id]?.series, result?.series)) {
         throw new Error(`回傳筆數異常偏少（${result?.series?.length ?? 0} 筆，原 ${prevMap[id].series.length} 筆）`);
       }
+      if (isOlderObservation(prevMap[id], result)) {
+        const prevDate = getNewestObservationDate(prevMap[id]);
+        const nextDate = getNewestObservationDate(result);
+        console.warn(`[KEEP] ${id}: fetched date ${nextDate} is older than saved ${prevDate}; preserving saved data`);
+        out.indicators[id] = {
+          ...prevMap[id],
+          lastAttemptAt: startedAt
+        };
+        return;
+      }
       out.indicators[id] = { status: "live", stale: false, ...result };
-      console.log(`[OK]   ${id} (${result.date || "n/a"}, n=${result.series?.length ?? "-"})`);
+      console.log(`[OK]   ${id} (${result.date || "n/a"}, n=${result.series?.length ?? "-"}, stale=${out.indicators[id].stale})`);
     } catch (err) {
       console.warn(`[FAIL] ${id}: ${err.message}`);
       if (prevMap[id] && prevMap[id].status === "live") {
@@ -969,57 +1163,99 @@ async function main() {
     })
   ]);
 
-  // 3. Remaining FRED-dependent series run sequentially (concurrency = 1) to avoid throttling, with fallbacks where available
+  // 3. Remaining FRED-dependent series: prefer newest valid source (FRED cache vs direct sources),
+  //    skip direct FRED when cache <= 36h, mark stale only if cache > 72h and no direct source worked.
   await runTask("us_core_pce", async () => {
-    try {
-      const idx = await fetchDbnomicsCorePce();
-      const calc = computeYoYandMoM(idx);
-      return { source: "BEA / DBnomics (NIPA Core PCE)", ...calc, series: calc.yoySeries };
-    } catch (err) {
-      console.warn("DBnomics Core PCE failed, falling back to FRED:", err.message);
-      const idx = await fetchFred("PCEPILFE", "2022-01-01");
-      const calc = computeYoYandMoM(idx);
-      return { source: "FRED / BEA (PCEPILFE)", ...calc, series: calc.yoySeries };
-    }
+    return resolveFredBackedIndicator({
+      seriesSpecs: [{ id: "PCEPILFE", cosd: "2022-01-01" }],
+      fredSource: "FRED / BEA (PCEPILFE)",
+      cache: fredCache,
+      nowMs,
+      startedAt,
+      buildFromFred: (map, meta) => {
+        const calc = computeYoYandMoM(map.PCEPILFE);
+        return { ...meta, ...calc, series: calc.yoySeries };
+      },
+      extraDirectSource: {
+        label: "DBnomics Core PCE",
+        fetch: async () => {
+          const idx = await fetchDbnomicsCorePce();
+          const calc = computeYoYandMoM(idx);
+          return {
+            date: calc.date,
+            payload: { source: "BEA / DBnomics (NIPA Core PCE)", ...calc, series: calc.yoySeries }
+          };
+        }
+      }
+    });
   });
 
   await runTask("ea_hicp", async () => {
-    const idx = await fetchFred("CP0000EZ19M086NEST", "2022-01-01");
-    const calc = computeYoYandMoM(idx);
-    return { source: "FRED / Eurostat (CP0000EZ19M086NEST)", ...calc, series: calc.yoySeries };
+    return resolveFredBackedIndicator({
+      seriesSpecs: [{ id: "CP0000EZ19M086NEST", cosd: "2022-01-01" }],
+      fredSource: "FRED / Eurostat (CP0000EZ19M086NEST)",
+      cache: fredCache,
+      nowMs,
+      startedAt,
+      buildFromFred: (map, meta) => {
+        const calc = computeYoYandMoM(map.CP0000EZ19M086NEST);
+        return { ...meta, ...calc, series: calc.yoySeries };
+      }
+    });
   });
 
   await runTask("us_jobless_claims", async () => {
-    const icsa = await fetchFred("ICSA", "2023-01-01");
-    const ic4 = await fetchFred("IC4WSA", "2023-01-01");
-    const latest = icsa[icsa.length - 1];
-    const prev = icsa[icsa.length - 2];
-    const avg4 = ic4[ic4.length - 1];
-    return {
-      source: "FRED / DOL (ICSA & IC4WSA)",
-      latest: latest.value,
-      prevValue: prev?.value ?? null,
-      avg4w: avg4?.value ?? null,
-      date: latest.date,
-      series: icsa,
-      avg4wSeries: ic4
-    };
+    return resolveFredBackedIndicator({
+      seriesSpecs: [
+        { id: "ICSA", cosd: "2023-01-01" },
+        { id: "IC4WSA", cosd: "2023-01-01" }
+      ],
+      fredSource: "FRED / DOL (ICSA & IC4WSA)",
+      cache: fredCache,
+      nowMs,
+      startedAt,
+      buildFromFred: (map, meta) => {
+        const icsa = map.ICSA;
+        const ic4 = map.IC4WSA;
+        const latest = icsa[icsa.length - 1];
+        const prev = icsa[icsa.length - 2];
+        const avg4 = ic4[ic4.length - 1];
+        return {
+          ...meta,
+          latest: latest.value,
+          prevValue: prev?.value ?? null,
+          avg4w: avg4?.value ?? null,
+          date: latest.date,
+          series: icsa,
+          avg4wSeries: ic4
+        };
+      }
+    });
   });
 
   await runTask("us_hy_spread", async () => {
-    const series = await fetchFred("BAMLH0A0HYM2", "2023-01-01");
-    const latest = series[series.length - 1];
-    const prev = series[series.length - 2];
-    const m1 = findValueDaysAgo(series, 30);
-    return {
-      source: "FRED / ICE BofA (BAMLH0A0HYM2)",
-      latest: latest.value,
-      latestBp: Math.round(latest.value * 100),
-      date: latest.date,
-      dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
-      monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
-      series
-    };
+    return resolveFredBackedIndicator({
+      seriesSpecs: [{ id: "BAMLH0A0HYM2", cosd: "2023-01-01" }],
+      fredSource: "FRED / ICE BofA (BAMLH0A0HYM2)",
+      cache: fredCache,
+      nowMs,
+      startedAt,
+      buildFromFred: (map, meta) => {
+        const series = map.BAMLH0A0HYM2;
+        const latest = series[series.length - 1];
+        const prev = series[series.length - 2];
+        const m1 = findValueDaysAgo(series, 30);
+        return {
+          ...meta,
+          latest: latest.value,
+          latestBp: Math.round(latest.value * 100),
+          date: latest.date,
+          dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+          monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
+          series
+        };
+      }
+    });
   });
 
   // Derived spreads
@@ -1031,7 +1267,7 @@ async function main() {
     if (spreadSeries.length) {
       const latest = spreadSeries[spreadSeries.length - 1];
       const prev = spreadSeries[spreadSeries.length - 2];
-      out.indicators.it_de_spread = {
+      const candidateItDe = {
         status: "live",
         stale: false,
         isProxy: true,
@@ -1042,6 +1278,11 @@ async function main() {
         monthlyBp: prev ? latest.value - prev.value : null,
         series: spreadSeries
       };
+      if (isOlderObservation(prevMap.it_de_spread, candidateItDe)) {
+        out.indicators.it_de_spread = { ...prevMap.it_de_spread, lastAttemptAt: startedAt };
+      } else {
+        out.indicators.it_de_spread = candidateItDe;
+      }
     }
   }
 
