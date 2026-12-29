@@ -2,7 +2,8 @@
 /**
  * Daily data fetcher for Jimmy's Global Economic Dashboard.
  * Zero external npm dependencies (uses Node 20+ native fetch).
- * Preserves last good data per indicator and marks stale if a source fails.
+ * Preserves last good data per indicator and marks stale if a source fails
+ * or returns a severely truncated series.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -45,30 +46,39 @@ function loadPrevIndicators() {
   return { indicators: {} };
 }
 
-async function fetchText(url, timeoutMs = 15000, headers = {}) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      signal: ctrl.signal,
-      headers: { "User-Agent": UA, ...headers }
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
-  } finally {
-    clearTimeout(t);
+async function fetchText(url, timeoutMs = 15000, headers = {}, retries = 0) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        headers: { "User-Agent": UA, ...headers }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+      }
+    } finally {
+      clearTimeout(t);
+    }
   }
+  throw lastErr;
 }
 
-async function fetchJson(url, timeoutMs = 15000, headers = {}) {
-  const text = await fetchText(url, timeoutMs, headers);
+async function fetchJson(url, timeoutMs = 15000, headers = {}, retries = 0) {
+  const text = await fetchText(url, timeoutMs, headers, retries);
   return JSON.parse(text);
 }
 
 // --- Yahoo Finance daily series (3 years) ---
 async function fetchYahoo(symbol) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=3y&interval=1d`;
-  const data = await fetchJson(url, 15000);
+  const data = await fetchJson(url, 15000, {}, 1);
   const res = data?.chart?.result?.[0];
   if (!res) throw new Error("Empty Yahoo chart result");
   const ts = res.timestamp || [];
@@ -92,10 +102,59 @@ async function fetchYahoo(symbol) {
   };
 }
 
-// --- FRED CSV series ---
+// --- Tencent Finance daily kline for CSI 300 (sh000300) ---
+async function fetchTencentCsi300(days = 620) {
+  const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000300,day,,,${days},`;
+  const data = await fetchJson(url, 18000, {}, 1);
+  const rows = data?.data?.sh000300?.day || [];
+  const series = [];
+  for (const r of rows) {
+    // [date, open, close, high, low, volume]
+    const date = String(r?.[0] || "").trim();
+    const close = Number(r?.[2]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(close)) continue;
+    if (series.length && series[series.length - 1].date === date) {
+      series[series.length - 1].value = Number(close.toFixed(4));
+    } else {
+      series.push({ date, value: Number(close.toFixed(4)) });
+    }
+  }
+  series.sort((a, b) => a.date.localeCompare(b.date));
+  if (series.length < 30) throw new Error(`Tencent CSI300 returned too few rows (${series.length})`);
+  return { series, currency: "CNY" };
+}
+
+// --- Sina Finance real offshore USD/CNH daily kline (fx_susdcnh) ---
+async function fetchSinaUsdCnh() {
+  const url = "https://vip.stock.finance.sina.com.cn/forex/api/jsonp.php/x/NewForexService.getDayKLine?symbol=fx_susdcnh";
+  const raw = await fetchText(url, 18000, { Referer: "https://finance.sina.com.cn" }, 1);
+  const m = raw.match(/x\("([^"]+)"\)/);
+  if (!m) throw new Error("Unexpected Sina fx_susdcnh payload");
+  const rows = m[1].split("|").filter(Boolean);
+  const series = [];
+  for (const row of rows) {
+    // date,open,low,high,close
+    const parts = row.split(",");
+    const date = String(parts[0] || "").trim();
+    const close = Number(parts[4]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(close) || close <= 0) continue;
+    if (series.length && series[series.length - 1].date === date) {
+      series[series.length - 1].value = Number(close.toFixed(4));
+    } else {
+      series.push({ date, value: Number(close.toFixed(4)) });
+    }
+  }
+  series.sort((a, b) => a.date.localeCompare(b.date));
+  // Keep last ~3 years (~800 trading days) for full 2Y chart + YTD
+  const trimmed = series.slice(-800);
+  if (trimmed.length < 30) throw new Error(`Sina USD/CNH returned too few rows (${trimmed.length})`);
+  return { series: trimmed, currency: "CNH" };
+}
+
+// --- FRED CSV series (longer timeout, retries, sequentialized by caller) ---
 async function fetchFred(seriesId, cosd = "2023-01-01") {
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(seriesId)}&cosd=${cosd}`;
-  const text = await fetchText(url, 18000);
+  const text = await fetchText(url, 35000, { Accept: "text/csv,*/*" }, 2);
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2 || !lines[0].includes(",")) throw new Error("Unexpected FRED CSV format");
   const series = [];
@@ -110,10 +169,155 @@ async function fetchFred(seriesId, cosd = "2023-01-01") {
   return series;
 }
 
+// --- NY Fed Official EFFR & Target Range API ---
+async function fetchNyFedTargetRange() {
+  const url = "https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?startDate=2023-01-01";
+  const data = await fetchJson(url, 20000, { Accept: "application/json" }, 1);
+  const rows = (data?.refRates || [])
+    .filter(r => r.effectiveDate && r.targetRateTo != null && r.targetRateFrom != null)
+    .map(r => ({
+      date: String(r.effectiveDate).slice(0, 10),
+      upper: Number(r.targetRateTo),
+      lower: Number(r.targetRateFrom)
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!rows.length) throw new Error("Empty NY Fed EFFR response");
+  const upperSeries = rows.map(r => ({ date: r.date, value: r.upper }));
+  const info = detectPolicyLastChange(upperSeries);
+  const latestRow = rows[rows.length - 1];
+  return {
+    source: "NY Fed Official API (EFFR Target Range)",
+    latest: latestRow.upper,
+    rangeText: `${latestRow.lower.toFixed(2)}% – ${latestRow.upper.toFixed(2)}%`,
+    date: latestRow.date,
+    lastChangeBp: info.lastChangeBp,
+    lastChangeDate: info.lastChangeDate,
+    series: upperSeries
+  };
+}
+
+// --- US Treasury Official Daily Par Yield Curve CSV ---
+async function fetchUsTreasuryYields() {
+  const currYear = new Date().getUTCFullYear();
+  const years = [];
+  for (let y = 2023; y <= currYear; y++) years.push(y);
+
+  const texts = await Promise.all(
+    years.map(y =>
+      fetchText(
+        `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/${y}/all?type=daily_treasury_yield_curve&field_tdr_date_value=${y}&page&_format=csv`,
+        20000,
+        { Accept: "text/csv,*/*" },
+        1
+      )
+    )
+  );
+
+  const y2 = [];
+  const y10 = [];
+  const spread = [];
+  for (const text of texts) {
+    const lines = text.trim().split(/\r?\n/);
+    if (lines.length < 2) continue;
+    const hdr = lines[0].split(",").map(s => s.replace(/^"|"$/g, "").trim());
+    const dIdx = hdr.indexOf("Date");
+    const i2 = hdr.indexOf("2 Yr");
+    const i10 = hdr.indexOf("10 Yr");
+    if (dIdx < 0 || i2 < 0 || i10 < 0) continue;
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(",").map(s => s.replace(/^"|"$/g, "").trim());
+      const m = (cols[dIdx] || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) continue;
+      const date = `${m[3]}-${m[1]}-${m[2]}`;
+      const v2 = Number(cols[i2]);
+      const v10 = Number(cols[i10]);
+      if (Number.isFinite(v2)) y2.push({ date, value: Number(v2.toFixed(4)) });
+      if (Number.isFinite(v10)) y10.push({ date, value: Number(v10.toFixed(4)) });
+      if (Number.isFinite(v2) && Number.isFinite(v10)) {
+        spread.push({ date, value: Number((v10 - v2).toFixed(4)) });
+      }
+    }
+  }
+  const dedupSort = (arr) => {
+    arr.sort((a, b) => a.date.localeCompare(b.date));
+    const out = [];
+    for (const p of arr) {
+      if (out.length && out[out.length - 1].date === p.date) out[out.length - 1] = p;
+      else out.push(p);
+    }
+    return out;
+  };
+  const s2 = dedupSort(y2);
+  const s10 = dedupSort(y10);
+  const sp = dedupSort(spread);
+  if (s2.length < 30 || s10.length < 30) throw new Error("US Treasury CSV returned too few rows");
+  return { s2, s10, sp };
+}
+
+// --- BLS Official Public API v1 (no key; CPI, NFP, Unemployment in one POST) ---
+async function fetchBlsBatch() {
+  const currYear = String(new Date().getUTCFullYear());
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 25000);
+  let data;
+  try {
+    const res = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "Content-Type": "application/json", "User-Agent": UA },
+      body: JSON.stringify({
+        seriesid: ["CUSR0000SA0", "CES0000000001", "LNS14000000"],
+        startyear: "2022",
+        endyear: currYear
+      })
+    });
+    if (!res.ok) throw new Error(`BLS HTTP ${res.status}`);
+    data = await res.json();
+  } finally {
+    clearTimeout(t);
+  }
+  if (data?.status !== "REQUEST_SUCCEEDED") {
+    throw new Error(`BLS status: ${data?.status || "unknown"}`);
+  }
+  const map = {};
+  for (const s of data?.Results?.series || []) {
+    const pts = (s.data || [])
+      .filter(p => /^M(0[1-9]|1[0-2])$/.test(p.period))
+      .map(p => ({
+        date: `${p.year}-${p.period.slice(1)}-01`,
+        value: Number(p.value)
+      }))
+      .filter(p => Number.isFinite(p.value))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    map[s.seriesID] = pts;
+  }
+  return map;
+}
+
+// --- DBnomics BEA Core PCE Index fallback ---
+async function fetchDbnomicsCorePce() {
+  const url = "https://api.db.nomics.world/v22/series/BEA/NIPA-T20804/DPCCRG-M?observations=1";
+  const d = await fetchJson(url, 20000, {}, 1);
+  const doc = d?.series?.docs?.[0];
+  if (!doc) throw new Error("Empty DBnomics BEA Core PCE");
+  const periods = doc.period || [];
+  const values = doc.value || [];
+  const series = [];
+  for (let i = 0; i < periods.length; i++) {
+    const p = String(periods[i] || "");
+    const v = Number(values[i]);
+    if (/^\d{4}-\d{2}$/.test(p) && p >= "2022-01" && Number.isFinite(v)) {
+      series.push({ date: `${p}-01`, value: Number(v.toFixed(4)) });
+    }
+  }
+  if (series.length < 24) throw new Error("Too few DBnomics Core PCE observations");
+  return series;
+}
+
 // --- ECB Data Portal CSV ---
 async function fetchEcbCsv(flowRef, key, startPeriod = "2023-01") {
   const url = `https://data-api.ecb.europa.eu/service/data/${flowRef}/${key}?startPeriod=${startPeriod}&format=csvdata`;
-  const text = await fetchText(url, 18000);
+  const text = await fetchText(url, 20000, {}, 1);
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2) throw new Error("Empty ECB CSV");
   const headers = lines[0].split(",");
@@ -138,7 +342,7 @@ async function fetchEcbCsv(flowRef, key, startPeriod = "2023-01") {
 
 // --- Taiwan Central Bank Discount Rate ---
 async function fetchTaiwanCbc() {
-  const html = await fetchText("https://www.cbc.gov.tw/tw/lp-370-1.html", 15000);
+  const html = await fetchText("https://www.cbc.gov.tw/tw/lp-370-1.html", 15000, {}, 1);
   const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
   const parsed = [];
   for (const m of rows) {
@@ -166,16 +370,15 @@ async function fetchTaiwanCbc() {
 
 // --- TWSE Foreign Net Buying/Selling ---
 async function fetchTwseForeign() {
-  const data = await fetchJson("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", 15000);
+  const data = await fetchJson("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json", 15000, {}, 1);
   if (data?.stat !== "OK" || !Array.isArray(data.data)) throw new Error("TWSE BFI82U not OK");
   const dateRaw = String(data.date || "");
   const date = dateRaw.length === 8 ? `${dateRaw.slice(0,4)}-${dateRaw.slice(4,6)}-${dateRaw.slice(6,8)}` : dateRaw;
-  // Find 外資及陸資(不含外資自營商)
   const row = data.data.find(r => String(r[0]).includes("外資及陸資") && !String(r[0]).includes("外資自營商")) || data.data[3];
   if (!row) throw new Error("Foreign investor row not found");
   const netNtd = Number(String(row[3]).replace(/,/g, ""));
   if (!Number.isFinite(netNtd)) throw new Error("Invalid net amount");
-  const netBillionNtd = Number((netNtd / 1e8).toFixed(2)); // 億元
+  const netBillionNtd = Number((netNtd / 1e8).toFixed(2));
   return {
     date,
     latest: netBillionNtd,
@@ -237,7 +440,6 @@ async function fetchTaiwanStraitPla() {
   }
   if (!rowsAll.length) throw new Error("No NSYSU Taiwan Strait rows parsed");
   rowsAll.sort((a, b) => a.date.localeCompare(b.date));
-  // Deduplicate by date
   const dedup = [];
   for (const r of rowsAll) {
     if (dedup.length && dedup[dedup.length - 1].date === r.date) dedup[dedup.length - 1] = r;
@@ -249,23 +451,21 @@ async function fetchTaiwanStraitPla() {
 // --- EastMoney China Official Manufacturing PMI ---
 async function fetchChinaNbsPmi() {
   const url = "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMY_PMI&columns=REPORT_DATE,MAKE_INDEX,NMAKE_INDEX&pageSize=36&sortColumns=REPORT_DATE&sortTypes=-1";
-  const d = await fetchJson(url, 25000);
+  const d = await fetchJson(url, 20000, {}, 1);
   const rows = d?.result?.data || [];
   if (!rows.length) throw new Error("Empty EastMoney PMI");
-  const series = rows
+  return rows
     .filter(r => r.REPORT_DATE && r.MAKE_INDEX != null)
     .map(r => ({ date: String(r.REPORT_DATE).slice(0, 10), value: Number(r.MAKE_INDEX) }))
     .sort((a, b) => a.date.localeCompare(b.date));
-  return series;
 }
 
-// --- EastMoney China 70-City New Home Prices YoY (average across reported cities) ---
+// --- EastMoney China 70-City New Home Prices YoY ---
 async function fetchChinaHousingPrices() {
-  // Fetch ~25 months * 70 cities = ~1750 rows across 4 pages of 500
   const byMonth = new Map();
   for (let page = 1; page <= 3; page++) {
     const url = `https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMY_HOUSE_PRICE&columns=REPORT_DATE,CITY,FIRST_COMHOUSE_SAME&pageSize=500&pageNumber=${page}&sortColumns=REPORT_DATE&sortTypes=-1`;
-    const d = await fetchJson(url, 15000);
+    const d = await fetchJson(url, 25000, {}, 1);
     const rows = d?.result?.data || [];
     for (const r of rows) {
       if (!r.REPORT_DATE || r.FIRST_COMHOUSE_SAME == null) continue;
@@ -288,33 +488,35 @@ async function fetchChinaHousingPrices() {
   return series;
 }
 
-// --- Helpers for metrics ---
-function pctChange(curr, prev) {
+// --- Helpers for metrics (exported for unit tests; never return false 0 when history is missing) ---
+export function pctChange(curr, prev) {
   if (curr == null || prev == null || prev === 0) return null;
   return Number((((curr - prev) / prev) * 100).toFixed(2));
 }
 
-function findValueDaysAgo(series, days) {
-  if (!series.length) return null;
+export function findValueDaysAgo(series, days) {
+  if (!Array.isArray(series) || series.length < 2) return null;
   const lastDate = new Date(series[series.length - 1].date + "T00:00:00Z");
   const target = new Date(lastDate.getTime() - days * 86400000).toISOString().slice(0, 10);
+  if (series[0].date > target) return null; // Not enough history for this lookback window
   for (let i = series.length - 1; i >= 0; i--) {
     if (series[i].date <= target) return series[i].value;
   }
-  return series[0].value;
+  return null;
 }
 
-function findYtdBase(series) {
-  if (!series.length) return null;
+export function findYtdBase(series) {
+  if (!Array.isArray(series) || series.length < 2) return null;
   const year = series[series.length - 1].date.slice(0, 4);
   const prevYearEnd = `${Number(year) - 1}-12-31`;
+  if (series[0].date > prevYearEnd) return null; // No prior-year close available
   for (let i = series.length - 1; i >= 0; i--) {
     if (series[i].date <= prevYearEnd) return series[i].value;
   }
-  return series[0].value;
+  return null;
 }
 
-function computeMarketSummary(series) {
+export function computeMarketSummary(series) {
   const n = series.length;
   const latest = series[n - 1];
   const prev = n >= 2 ? series[n - 2] : null;
@@ -369,11 +571,18 @@ function detectPolicyLastChange(series) {
   for (let i = series.length - 1; i >= 1; i--) {
     if (Math.abs(series[i].value - series[i - 1].value) > 0.0001) {
       lastChangeDate = series[i].date;
-      lastChangeBp = Math.round((series[i].value - series[i - 1].value) * 100);
+      lastChangeBp = Number(((series[i].value - series[i - 1].value) * 100).toFixed(1));
       break;
     }
   }
   return { latest: latest.value, date: latest.date, lastChangeBp, lastChangeDate };
+}
+
+export function isTruncatedSeries(prevSeries, nextSeries) {
+  if (!Array.isArray(prevSeries) || prevSeries.length < 10) return false;
+  if (!Array.isArray(nextSeries)) return true;
+  const minAllowed = Math.max(5, Math.floor(prevSeries.length * 0.5));
+  return nextSeries.length < minAllowed;
 }
 
 // --- RSS automated geopolitical news ---
@@ -415,29 +624,17 @@ async function fetchGeopoliticsNews() {
   }));
 
   const matchRegion = (text, regex) => regex.test(text);
-  const buckets = {
-    russia_ukraine: [],
-    iran: [],
-    taiwan_strait: []
-  };
+  const buckets = { russia_ukraine: [], iran: [], taiwan_strait: [] };
   const seen = new Set();
   for (const item of allItems) {
     if (seen.has(item.url)) continue;
     seen.add(item.url);
     const t = item.title;
-    if (matchRegion(t, /ukraine|russia|kremlin|zelensky|putin|烏克蘭|俄羅斯|俄烏/i)) {
-      buckets.russia_ukraine.push(item);
-    }
-    if (matchRegion(t, /iran|hormuz|tehran|hezbollah|persian gulf|伊朗|荷莫茲|荷姆茲/i)) {
-      buckets.iran.push(item);
-    }
-    if (matchRegion(t, /taiwan strait|pla |adiz|taiwan.*china|china.*taiwan|共機|共艦|台海|解放軍/i)) {
-      buckets.taiwan_strait.push(item);
-    }
+    if (matchRegion(t, /ukraine|russia|kremlin|zelensky|putin|烏克蘭|俄羅斯|俄烏/i)) buckets.russia_ukraine.push(item);
+    if (matchRegion(t, /iran|hormuz|tehran|hezbollah|persian gulf|伊朗|荷莫茲|荷姆茲/i)) buckets.iran.push(item);
+    if (matchRegion(t, /taiwan strait|pla |adiz|taiwan.*china|china.*taiwan|共機|共艦|台海|解放軍/i)) buckets.taiwan_strait.push(item);
   }
-  for (const k of Object.keys(buckets)) {
-    buckets[k] = buckets[k].slice(0, 6);
-  }
+  for (const k of Object.keys(buckets)) buckets[k] = buckets[k].slice(0, 6);
   return { updatedAt: nowTaipeiISO(), items: buckets };
 }
 
@@ -458,8 +655,11 @@ async function main() {
   async function runTask(id, fn) {
     try {
       const result = await fn();
+      if (isTruncatedSeries(prevMap[id]?.series, result?.series)) {
+        throw new Error(`回傳筆數異常偏少（${result?.series?.length ?? 0} 筆，原 ${prevMap[id].series.length} 筆）`);
+      }
       out.indicators[id] = { status: "live", stale: false, ...result };
-      console.log(`[OK]   ${id} (${result.date || "n/a"})`);
+      console.log(`[OK]   ${id} (${result.date || "n/a"}, n=${result.series?.length ?? "-"})`);
     } catch (err) {
       console.warn(`[FAIL] ${id}: ${err.message}`);
       if (prevMap[id] && prevMap[id].status === "live") {
@@ -480,19 +680,17 @@ async function main() {
     }
   }
 
-  // 1. Yahoo Finance market symbols
+  // 1. Yahoo Finance market symbols (excluding csi300 & usdcnh which have dedicated full-history sources)
   const yahooDefs = [
     ["sp500", "^GSPC", "Yahoo Finance (^GSPC)"],
     ["qqq", "QQQ", "Yahoo Finance (QQQ)"],
     ["dow", "^DJI", "Yahoo Finance (^DJI)"],
     ["taiex", "^TWII", "Yahoo Finance (^TWII)"],
     ["tsmc", "2330.TW", "Yahoo Finance (2330.TW)"],
-    ["csi300", "000300.SS", "Yahoo Finance (000300.SS)"],
     ["hsi", "^HSI", "Yahoo Finance (^HSI)"],
     ["stoxx600", "^STOXX", "Yahoo Finance (^STOXX)"],
     ["dxy", "DX-Y.NYB", "Yahoo Finance (DX-Y.NYB)"],
     ["usdtwd", "TWD=X", "Yahoo Finance (TWD=X)"],
-    ["usdcnh", "CNH=X", "Yahoo Finance (CNH=X)"],
     ["eurusd", "EURUSD=X", "Yahoo Finance (EURUSD=X)"],
     ["brent", "BZ=F", "Yahoo Finance (BZ=F)"],
     ["gold", "GC=F", "Yahoo Finance (GC=F)"],
@@ -503,7 +701,6 @@ async function main() {
     ["vix", "^VIX", "Yahoo Finance (^VIX)"]
   ];
 
-  // Run in batches of 6 to be polite to APIs
   for (let i = 0; i < yahooDefs.length; i += 6) {
     const chunk = yahooDefs.slice(i, i + 6);
     await Promise.all(chunk.map(([id, sym, source]) =>
@@ -514,23 +711,64 @@ async function main() {
     ));
   }
 
-  // 2. FRED & ECB & Taiwan & China macro
+  // 1b. CSI 300 (Tencent full 2Y+ history with Yahoo fallback) & Offshore USD/CNH (Sina real CNH full history with Yahoo fallback)
+  await Promise.all([
+    runTask("csi300", async () => {
+      try {
+        const { series, currency } = await fetchTencentCsi300(620);
+        return { source: "騰訊行情 (sh000300)", currency, ...computeMarketSummary(series), series };
+      } catch (err) {
+        console.warn("Tencent csi300 failed, falling back to Yahoo:", err.message);
+        const { series, currency } = await fetchYahoo("000300.SS");
+        return { source: "Yahoo Finance (000300.SS)", currency, ...computeMarketSummary(series), series };
+      }
+    }),
+    runTask("usdcnh", async () => {
+      try {
+        const { series, currency } = await fetchSinaUsdCnh();
+        return { source: "新浪財經離岸匯率 (fx_susdcnh)", currency, ...computeMarketSummary(series), series };
+      } catch (err) {
+        console.warn("Sina usdcnh failed, falling back to Yahoo:", err.message);
+        const { series, currency } = await fetchYahoo("CNH=X");
+        return { source: "Yahoo Finance (CNH=X)", currency, ...computeMarketSummary(series), series };
+      }
+    })
+  ]);
+
+  // 2. Official Central Bank, Treasury, BLS, ECB, Taiwan & China sources (non-FRED primary!)
+  let treasuryCache = null;
+  let blsCache = null;
+  await Promise.all([
+    fetchUsTreasuryYields().then(r => { treasuryCache = r; }).catch(e => console.warn("US Treasury CSV failed:", e.message)),
+    fetchBlsBatch().then(r => { blsCache = r; }).catch(e => console.warn("BLS API v1 failed:", e.message))
+  ]);
+
   await Promise.all([
     runTask("fed_funds", async () => {
-      const [upper, lower] = await Promise.all([fetchFred("DFEDTARU"), fetchFred("DFEDTARL")]);
-      const info = detectPolicyLastChange(upper);
-      const lowLatest = lower[lower.length - 1]?.value;
-      return {
-        source: "FRED (DFEDTARL / DFEDTARU)",
-        latest: info.latest,
-        rangeText: lowLatest != null ? `${lowLatest.toFixed(2)}% – ${info.latest.toFixed(2)}%` : `${info.latest.toFixed(2)}%`,
-        date: info.date,
-        lastChangeBp: info.lastChangeBp,
-        lastChangeDate: info.lastChangeDate,
-        nextMeeting: nextMeetingAfter(cbCal.fed.meetings2027, todayStr),
-        nextMeetingNote: cbCal.fed.taipeiNote,
-        series: upper
-      };
+      try {
+        const ny = await fetchNyFedTargetRange();
+        return {
+          ...ny,
+          nextMeeting: nextMeetingAfter(cbCal.fed.meetings2027, todayStr),
+          nextMeetingNote: cbCal.fed.taipeiNote
+        };
+      } catch (err) {
+        console.warn("NY Fed failed, falling back to FRED:", err.message);
+        const [upper, lower] = await Promise.all([fetchFred("DFEDTARU"), fetchFred("DFEDTARL")]);
+        const info = detectPolicyLastChange(upper);
+        const lowLatest = lower[lower.length - 1]?.value;
+        return {
+          source: "FRED (DFEDTARL / DFEDTARU)",
+          latest: info.latest,
+          rangeText: lowLatest != null ? `${lowLatest.toFixed(2)}% – ${info.latest.toFixed(2)}%` : `${info.latest.toFixed(2)}%`,
+          date: info.date,
+          lastChangeBp: info.lastChangeBp,
+          lastChangeDate: info.lastChangeDate,
+          nextMeeting: nextMeetingAfter(cbCal.fed.meetings2027, todayStr),
+          nextMeetingNote: cbCal.fed.taipeiNote,
+          series: upper
+        };
+      }
     }),
     runTask("taiwan_cbc_rate", async () => {
       const cbc = await fetchTaiwanCbc();
@@ -542,24 +780,38 @@ async function main() {
       };
     }),
     runTask("ecb_dfr", async () => {
-      const series = await fetchFred("ECBDFR");
-      const info = detectPolicyLastChange(series);
-      return {
-        source: "FRED / ECB (ECBDFR)",
-        ...info,
-        nextMeeting: nextMeetingAfter(cbCal.ecb.meetings2027, todayStr),
-        nextMeetingNote: cbCal.ecb.taipeiNote,
-        series
-      };
+      try {
+        const series = await fetchEcbCsv("FM", "D.U2.EUR.4F.KR.DFR.LEV", "2023-01-01");
+        const info = detectPolicyLastChange(series);
+        return {
+          source: "ECB Data Portal (Deposit Facility Rate)",
+          ...info,
+          nextMeeting: nextMeetingAfter(cbCal.ecb.meetings2027, todayStr),
+          nextMeetingNote: cbCal.ecb.taipeiNote,
+          series
+        };
+      } catch (err) {
+        console.warn("ECB DFR failed, falling back to FRED:", err.message);
+        const series = await fetchFred("ECBDFR");
+        const info = detectPolicyLastChange(series);
+        return {
+          source: "FRED / ECB (ECBDFR)",
+          ...info,
+          nextMeeting: nextMeetingAfter(cbCal.ecb.meetings2027, todayStr),
+          nextMeetingNote: cbCal.ecb.taipeiNote,
+          series
+        };
+      }
     }),
     runTask("us_2y", async () => {
-      const series = await fetchFred("DGS2");
+      const series = treasuryCache?.s2?.length ? treasuryCache.s2 : await fetchFred("DGS2");
+      const src = treasuryCache?.s2?.length ? "U.S. Treasury (Daily Yield Curve)" : "FRED (DGS2)";
       const n = series.length;
       const latest = series[n - 1];
-      const prev = series[n - 2];
+      const prev = n >= 2 ? series[n - 2] : null;
       const m1 = findValueDaysAgo(series, 30);
       return {
-        source: "FRED (DGS2)",
+        source: src,
         latest: latest.value,
         date: latest.date,
         dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
@@ -568,13 +820,14 @@ async function main() {
       };
     }),
     runTask("us_10y", async () => {
-      const series = await fetchFred("DGS10");
+      const series = treasuryCache?.s10?.length ? treasuryCache.s10 : await fetchFred("DGS10");
+      const src = treasuryCache?.s10?.length ? "U.S. Treasury (Daily Yield Curve)" : "FRED (DGS10)";
       const n = series.length;
       const latest = series[n - 1];
-      const prev = series[n - 2];
+      const prev = n >= 2 ? series[n - 2] : null;
       const m1 = findValueDaysAgo(series, 30);
       return {
-        source: "FRED (DGS10)",
+        source: src,
         latest: latest.value,
         date: latest.date,
         dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
@@ -583,12 +836,13 @@ async function main() {
       };
     }),
     runTask("us_10y2y", async () => {
-      const series = await fetchFred("T10Y2Y");
+      const series = treasuryCache?.sp?.length ? treasuryCache.sp : await fetchFred("T10Y2Y");
+      const src = treasuryCache?.sp?.length ? "U.S. Treasury (10Y - 2Y)" : "FRED (T10Y2Y)";
       const n = series.length;
       const latest = series[n - 1];
-      const prev = series[n - 2];
+      const prev = n >= 2 ? series[n - 2] : null;
       return {
-        source: "FRED (T10Y2Y)",
+        source: src,
         latest: latest.value,
         latestBp: Math.round(latest.value * 100),
         date: latest.date,
@@ -603,7 +857,7 @@ async function main() {
       const series = await fetchEcbCsv("IRS", "M.DE.L.L40.CI.0000.EUR.N.Z", "2023-01");
       const n = series.length;
       const latest = series[n - 1];
-      const prev = series[n - 2];
+      const prev = n >= 2 ? series[n - 2] : null;
       return {
         source: "ECB Data Portal (德國 10 年公債月度殖利率)",
         isProxy: true,
@@ -626,29 +880,19 @@ async function main() {
         series
       };
     }),
-    runTask("us_core_pce", async () => {
-      const idx = await fetchFred("PCEPILFE", "2022-01-01");
-      const calc = computeYoYandMoM(idx);
-      return { source: "FRED / BEA (PCEPILFE)", ...calc, series: calc.yoySeries };
-    }),
     runTask("us_cpi", async () => {
-      const idx = await fetchFred("CPIAUCSL", "2022-01-01");
+      const idx = blsCache?.CUSR0000SA0?.length >= 24 ? blsCache.CUSR0000SA0 : await fetchFred("CPIAUCSL", "2022-01-01");
+      const src = blsCache?.CUSR0000SA0?.length >= 24 ? "U.S. BLS Official API (CUSR0000SA0)" : "FRED / BLS (CPIAUCSL)";
       const calc = computeYoYandMoM(idx);
-      return { source: "FRED / BLS (CPIAUCSL)", ...calc, series: calc.yoySeries };
-    }),
-    runTask("ea_hicp", async () => {
-      const idx = await fetchFred("CP0000EZ19M086NEST", "2022-01-01");
-      const calc = computeYoYandMoM(idx);
-      return { source: "FRED / Eurostat (CP0000EZ19M086NEST)", ...calc, series: calc.yoySeries };
+      return { source: src, ...calc, series: calc.yoySeries };
     }),
     runTask("us_nfp", async () => {
-      const raw = await fetchFred("PAYEMS", "2022-06-01");
+      const raw = blsCache?.CES0000000001?.length >= 24 ? blsCache.CES0000000001 : await fetchFred("PAYEMS", "2022-06-01");
+      const src = blsCache?.CES0000000001?.length >= 24 ? "U.S. BLS Official API (CES0000000001 月增千人)" : "FRED / BLS (PAYEMS 月增千人)";
       const additions = [];
       for (let i = 1; i < raw.length; i++) {
-        const diff = Math.round(raw[i].value - raw[i - 1].value);
-        additions.push({ date: raw[i].date, value: diff });
+        additions.push({ date: raw[i].date, value: Math.round(raw[i].value - raw[i - 1].value) });
       }
-      // 3-month moving average
       const ma3 = additions.map((p, idx) => {
         const slice = additions.slice(Math.max(0, idx - 2), idx + 1);
         const avg = Math.round(slice.reduce((s, x) => s + x.value, 0) / slice.length);
@@ -657,7 +901,7 @@ async function main() {
       const latest = additions[additions.length - 1];
       const prev = additions[additions.length - 2];
       return {
-        source: "FRED / BLS (PAYEMS 月增千人)",
+        source: src,
         latest: latest.value,
         prevValue: prev?.value ?? null,
         ma3Latest: ma3[ma3.length - 1]?.value ?? null,
@@ -665,52 +909,17 @@ async function main() {
         series: additions,
         ma3Series: ma3
       };
-    })
-  ]);
-
-  await Promise.all([
+    }),
     runTask("us_unemployment", async () => {
-      const series = await fetchFred("UNRATE", "2023-01-01");
+      const series = blsCache?.LNS14000000?.length >= 24 ? blsCache.LNS14000000 : await fetchFred("UNRATE", "2023-01-01");
+      const src = blsCache?.LNS14000000?.length >= 24 ? "U.S. BLS Official API (LNS14000000)" : "FRED / BLS (UNRATE)";
       const latest = series[series.length - 1];
       const prev = series[series.length - 2];
       return {
-        source: "FRED / BLS (UNRATE)",
+        source: src,
         latest: latest.value,
         prevValue: prev?.value ?? null,
         date: latest.date,
-        series
-      };
-    }),
-    runTask("us_jobless_claims", async () => {
-      const [icsa, ic4] = await Promise.all([
-        fetchFred("ICSA", "2023-01-01"),
-        fetchFred("IC4WSA", "2023-01-01")
-      ]);
-      const latest = icsa[icsa.length - 1];
-      const prev = icsa[icsa.length - 2];
-      const avg4 = ic4[ic4.length - 1];
-      return {
-        source: "FRED / DOL (ICSA & IC4WSA)",
-        latest: latest.value,
-        prevValue: prev?.value ?? null,
-        avg4w: avg4?.value ?? null,
-        date: latest.date,
-        series: icsa,
-        avg4wSeries: ic4
-      };
-    }),
-    runTask("us_hy_spread", async () => {
-      const series = await fetchFred("BAMLH0A0HYM2", "2023-01-01");
-      const latest = series[series.length - 1];
-      const prev = series[series.length - 2];
-      const m1 = findValueDaysAgo(series, 30);
-      return {
-        source: "FRED / ICE BofA (BAMLH0A0HYM2)",
-        latest: latest.value,
-        latestBp: Math.round(latest.value * 100),
-        date: latest.date,
-        dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
-        monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
         series
       };
     }),
@@ -760,7 +969,60 @@ async function main() {
     })
   ]);
 
-  // Derived spreads: Italy-Germany 10Y spread, Germany-US 10Y spread, WTI-Brent spread
+  // 3. Remaining FRED-dependent series run sequentially (concurrency = 1) to avoid throttling, with fallbacks where available
+  await runTask("us_core_pce", async () => {
+    try {
+      const idx = await fetchFred("PCEPILFE", "2022-01-01");
+      const calc = computeYoYandMoM(idx);
+      return { source: "FRED / BEA (PCEPILFE)", ...calc, series: calc.yoySeries };
+    } catch (err) {
+      console.warn("FRED Core PCE failed, falling back to DBnomics BEA:", err.message);
+      const idx = await fetchDbnomicsCorePce();
+      const calc = computeYoYandMoM(idx);
+      return { source: "BEA / DBnomics (NIPA Core PCE)", ...calc, series: calc.yoySeries };
+    }
+  });
+
+  await runTask("ea_hicp", async () => {
+    const idx = await fetchFred("CP0000EZ19M086NEST", "2022-01-01");
+    const calc = computeYoYandMoM(idx);
+    return { source: "FRED / Eurostat (CP0000EZ19M086NEST)", ...calc, series: calc.yoySeries };
+  });
+
+  await runTask("us_jobless_claims", async () => {
+    const icsa = await fetchFred("ICSA", "2023-01-01");
+    const ic4 = await fetchFred("IC4WSA", "2023-01-01");
+    const latest = icsa[icsa.length - 1];
+    const prev = icsa[icsa.length - 2];
+    const avg4 = ic4[ic4.length - 1];
+    return {
+      source: "FRED / DOL (ICSA & IC4WSA)",
+      latest: latest.value,
+      prevValue: prev?.value ?? null,
+      avg4w: avg4?.value ?? null,
+      date: latest.date,
+      series: icsa,
+      avg4wSeries: ic4
+    };
+  });
+
+  await runTask("us_hy_spread", async () => {
+    const series = await fetchFred("BAMLH0A0HYM2", "2023-01-01");
+    const latest = series[series.length - 1];
+    const prev = series[series.length - 2];
+    const m1 = findValueDaysAgo(series, 30);
+    return {
+      source: "FRED / ICE BofA (BAMLH0A0HYM2)",
+      latest: latest.value,
+      latestBp: Math.round(latest.value * 100),
+      date: latest.date,
+      dailyBp: prev ? Math.round((latest.value - prev.value) * 100) : null,
+      monthlyBp: m1 != null ? Math.round((latest.value - m1) * 100) : null,
+      series
+    };
+  });
+
+  // Derived spreads
   if (out.indicators.it_10y?.status === "live" && out.indicators.de_10y?.status === "live") {
     const deMap = new Map(out.indicators.de_10y.series.map(p => [p.date, p.value]));
     const spreadSeries = out.indicators.it_10y.series
@@ -784,15 +1046,13 @@ async function main() {
   }
 
   if (out.indicators.de_10y?.status === "live" && out.indicators.us_10y?.status === "live") {
-    const diffBp = Math.round((out.indicators.de_10y.latest - out.indicators.us_10y.latest) * 100);
-    out.indicators.de_10y.spreadVsUsBp = diffBp;
+    out.indicators.de_10y.spreadVsUsBp = Math.round((out.indicators.de_10y.latest - out.indicators.us_10y.latest) * 100);
   }
 
   if (out.indicators.wti?.status === "live" && out.indicators.brent?.status === "live") {
     out.indicators.wti.spreadVsBrent = Number((out.indicators.wti.latest - out.indicators.brent.latest).toFixed(2));
   }
 
-  // Explicitly document indicators without a free reliable automated API (never fabricated)
   const unavailableDefs = {
     us_ism_pmi: {
       status: "unavailable",
@@ -828,13 +1088,11 @@ async function main() {
     out.indicators[k] = v;
   }
 
-  // Fetch automated RSS news for geopolitics
   const news = await fetchGeopoliticsNews();
 
-  // Save outputs
   fs.writeFileSync(INDICATORS_PATH, JSON.stringify(out, null, 2), "utf8");
   fs.writeFileSync(NEWS_PATH, JSON.stringify(news, null, 2), "utf8");
-  // Archive non-major geopolitics events older than 30 days (Asia/Taipei) before syncing to public/
+
   const archRes = archiveGeopolitics({ mainPath: GEO_SRC, archivePath: GEO_ARCHIVE, maxAgeDays: 30 });
   if (fs.existsSync(GEO_SRC) && archRes.ok) {
     fs.copyFileSync(GEO_SRC, GEO_DST);
@@ -851,7 +1109,9 @@ async function main() {
   console.log(`\nDone at ${startedAt}. Live: ${counts.live}, Stale: ${counts.stale}, Unavailable: ${counts.unavailable}`);
 }
 
-main().catch(err => {
-  console.error("Fatal error:", err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch(err => {
+    console.error("Fatal error:", err);
+    process.exit(1);
+  });
+}
