@@ -32,6 +32,7 @@
         },
         {
           "date": "2026-12-27",
+          "major": true,
           "title": "停火結束後俄軍恢復空襲，基輔等地傳出死傷",
           "detail": "路透報導，俄軍 27 日以無人機攻擊基輔造成 1 死 8 傷，其他地區另有 4 人罹難；26 日首輪停火結束約一小時後，俄方即以飛彈與無人機攻擊基輔，造成 1 死 13 傷並導致部分地區停電、斷水與斷暖。",
           "sourceName": "Reuters",
@@ -46,20 +47,15 @@
         },
         {
           "date": "2026-12-25",
-          "title": "聖誕停火大致維持，但莫斯科拒絕延長",
-          "detail": "俄烏雙方皆表示聖誕短暫停火大體有效，但克里姆林宮拒絕將停火延長兩週的提議。",
+          "major": true,
+          "title": "聖誕停火大致維持，但莫斯科拒絕烏歐延長停火呼籲",
+          "detail": "俄烏雙方皆表示聖誕短暫停火大體有效（前線僅互控零星違規）；澤倫斯基與歐洲多國領袖 24 日聯合呼籲延長停火兩週並推動實質談判，但克里姆林宮 25 日拒絕延長提議。",
           "sourceName": "BBC News",
           "sourceUrl": "https://www.bbc.co.uk/news/articles/c6eww2r589vzo"
         },
         {
-          "date": "2026-12-24",
-          "title": "澤倫斯基與歐洲領袖呼籲延長停火，同時警告新一輪空襲風險",
-          "detail": "烏克蘭與歐洲多國領袖聯合呼籲延長停火並推動實質談判，但前線仍互控零星違規。",
-          "sourceName": "The Guardian",
-          "sourceUrl": "https://www.theguardian.com/world/2026/dec/24/zelenskyy-calls-for-two-week-christmas-ceasfire-between-ukraine-and-russia"
-        },
-        {
           "date": "2026-12-18",
+          "major": true,
           "title": "歐盟通過第 22 輪對俄制裁並延長至 2029 年",
           "detail": "歐盟對外事務部（EEAS）宣布將對俄制裁延長三年，擴大打擊俄國金融通道、加密資產與能源出口收入。",
           "sourceName": "EEAS",
@@ -89,8 +85,9 @@
         },
         {
           "date": "2026-12-28",
-          "title": "伊朗海軍稱再有三艘油輪在荷莫茲海峽以東觸雷起火",
-          "detail": "伊朗軍方宣稱三艘油輪在進入海峽以東限制區後觸雷起火；美國海軍封鎖已使伊朗原油出口由 2025 年平均每日 170 萬桶降至零（Kpler 資料）。",
+          "major": true,
+          "title": "荷莫茲海峽連日多艘油輪觸雷起火，美海軍封鎖使伊朗原油出口歸零",
+          "detail": "12 月 26–28 日荷莫茲海峽以東接連傳出多艘油輪觸雷起火（伊朗海軍 27 日稱兩艘、28 日再稱三艘駛入限制區觸雷），沙烏地外海油輪與能源設施亦通報遇襲，海峽航運量遠低於常態；美軍海軍封鎖已使伊朗原油出口由 2025 年平均每日 170 萬桶降至零（Kpler 資料），伊朗總統裴澤斯基並提出將 12.9% 預算用於軍事。",
           "sourceName": "Open Magazine",
           "sourceUrl": "https://openthemagazine.com/world/strait-of-hormuz-iran-claims-three-more-tankers-caught-fire-after-hitting-naval-mines"
         },
@@ -103,31 +100,10 @@
         },
         {
           "date": "2026-12-27",
-          "title": "伊朗稱再有兩艘油輪觸雷，並宣布擴大軍費",
-          "detail": "伊朗海軍稱兩艘油輪在荷莫茲海峽以東觸雷起火，指其駛入限制區；總統裴澤斯基提出將 12.9% 預算用於軍事，沙烏地亦通報能源設施遭攻擊並攔截無人機。",
-          "sourceName": "Gulf News",
-          "sourceUrl": "https://gulfnews.com/world/mena/middle-east-war-10-key-updates-for-uae-residents-this-evening-december-27-1.500797551"
-        },
-        {
-          "date": "2026-12-27",
           "title": "伊朗原子能組織：核活動將「比以往更強」",
           "detail": "伊朗原子能組織負責人艾斯拉米表示核活動的步調與規模未減；國際原子能總署先前指出，伊朗三座運作中的濃縮鈾設施已在美以空襲中遭摧毀或重創。",
           "sourceName": "Reuters",
           "sourceUrl": "https://www.reuters.com/world/middle-east/iran-says-it-will-continue-nuclear-activities-stronger-than-before-2026-12-27/"
-        },
-        {
-          "date": "2026-12-27",
-          "title": "沙烏地外海油輪遇襲、荷莫茲海峽船隻起火",
-          "detail": "半島電視台即時報導指出，區域軍事緊張持續外溢至波斯灣與沙烏地周邊海域，伊拉克同步進入高度戒備。",
-          "sourceName": "Al Jazeera",
-          "sourceUrl": "https://www.aljazeera.com/news/liveblog/2026/12/27/iran-war-live-israel-claims-killing-hezbollah-official-iraq-on-high-alert"
-        },
-        {
-          "date": "2026-12-26",
-          "title": "荷莫茲海峽多艘油輪疑似觸雷，航運量遠低於常態",
-          "detail": "伊朗宣稱再有油輪觸雷起火，全球原油與成品油經荷莫茲海峽的通行量持續受限。",
-          "sourceName": "IBTimes Australia",
-          "sourceUrl": "https://www.ibtimes.com.au/iran-fifth-tanker-fire-strait-hormuz-shipping-restricted-1881990"
         },
         {
           "date": "2026-12-23",
@@ -162,8 +138,8 @@
       "timeline": [
         {
           "date": "2026-12-28",
-          "title": "台灣外交部駁斥川普稱台灣屬中國的「錯誤言論」",
-          "detail": "川普在 Truth Social 批評國會通過的晶片出口管制法案時稱晶片「在中國（台灣！）製造」；外交部聲明表示相關錯誤言論無助台美共同確保 AI 民主供應鏈領導地位，並重申「台灣是台灣」、「台灣製造就是台灣製造」。",
+          "title": "台灣外交部駁斥川普與白宮稱台灣屬中國的晶片法案相關言論",
+          "detail": "白宮 27 日致共和黨議員訊息與川普在 Truth Social 批評晶片出口管制法案時，兩度宣稱台灣屬於中國並稱晶片在「中國（台灣！）」製造；台灣外交部 28 日駁斥此為錯誤言論，強調無助台美確保 AI 民主供應鏈領導地位，並重申「台灣是台灣」、「台灣製造就是台灣製造」。",
           "sourceName": "Al Jazeera",
           "sourceUrl": "https://www.aljazeera.com/news/2026/12/28/taiwan-rejects-erroneous-remarks-after-trump-post-calls-it-part-of-china"
         },
@@ -176,20 +152,7 @@
         },
         {
           "date": "2026-12-27",
-          "title": "美國務院批中國台灣以東海上巡航「蓄意脅迫且破壞穩定」",
-          "detail": "國務院發言人回覆中央社表示反對中國在台灣以東的所謂海上執法行動，強調航行自由；新華社稱該四天任務出動海巡 06、海巡 01 等船，檢查 205 艘過往船隻。",
-          "sourceName": "The Defense Post",
-          "sourceUrl": "https://thedefensepost.com/2026/12/27/us-calls-chinas-maritime-patrol-east-of-taiwan-coercive-and-destabilizing/"
-        },
-        {
-          "date": "2026-12-27",
-          "title": "白宮訊息稱晶片法案使中國攻台「不可避免」，並稱台灣是中國一部分",
-          "detail": "Axios 取得白宮代表川普發給共和黨議員的完整訊息，警告晶片出口限制法案可能導致第三次世界大戰，並要求與參眾議員緊急會面；訊息兩度宣稱台灣屬於中國。",
-          "sourceName": "Axios",
-          "sourceUrl": "https://www.axios.com/2026/12/27/trump-china-taiwan-invasion"
-        },
-        {
-          "date": "2026-12-27",
+          "major": true,
           "title": "川普不簽署也不否決對中 AI 晶片出口管制法案",
           "detail": "川普在 Truth Social 表示不會簽署《2026 出口管制現代化法案》，稱其損害美中關係，但將讓法案在未簽署下成為法律。",
           "sourceName": "Reuters",
@@ -197,17 +160,11 @@
         },
         {
           "date": "2026-12-27",
-          "title": "台灣外交部籲中國理性克制，回應台灣以東海上管制行動",
-          "detail": "中國 12 月 23–26 日以兩艘大型巡邏船與一艘救助船在台灣以東進行「特別海上交通管制」，稱檢查 205 艘船；海巡署派艦應對，美、英、法、德表達關切。",
-          "sourceName": "The Taiwan Times（EFE）",
-          "sourceUrl": "https://thetaiwantimes.com/en/world-view/r/24424-taiwan-asks-china-for-rationality-and-restraint-after-maritime-operation"
-        },
-        {
-          "date": "2026-12-19",
-          "title": "台灣外交部回應川普晶片說法：「台灣製造就是台灣製造」",
-          "detail": "外交部強調中華民國（台灣）與中華人民共和國互不隸屬，回應川普稱台灣晶片為「中國製」的說法。",
-          "sourceName": "Focus Taiwan",
-          "sourceUrl": "https://focustaiwan.tw/politics/202612190008"
+          "major": true,
+          "title": "美台與多國關切中國台灣以東四天海上管制巡航，美務院批「蓄意脅迫」",
+          "detail": "中國 12 月 23–26 日出動海巡 06、海巡 01 與救助船在台灣以東進行「特別海上交通管制」，稱檢查 205 艘船；台灣海巡署派艦應對、外交部籲中方理性克制，美國國務院批其「蓄意脅迫且破壞穩定」，英、法、德亦表達關切。",
+          "sourceName": "The Defense Post",
+          "sourceUrl": "https://thedefensepost.com/2026/12/27/us-calls-chinas-maritime-patrol-east-of-taiwan-coercive-and-destabilizing/"
         },
         {
           "date": "2026-12-24",
@@ -215,6 +172,13 @@
           "detail": "台灣國防高層在立法院指出，解放軍灰色地帶襲擾與聯合戰備警巡仍持續進行，國軍維持嚴密監控。",
           "sourceName": "Focus Taiwan",
           "sourceUrl": "https://focustaiwan.tw/politics/202612240015"
+        },
+        {
+          "date": "2026-12-19",
+          "title": "台灣外交部回應川普晶片說法：「台灣製造就是台灣製造」",
+          "detail": "外交部強調中華民國（台灣）與中華人民共和國互不隸屬，回應川普稱台灣晶片為「中國製」的說法。",
+          "sourceName": "Focus Taiwan",
+          "sourceUrl": "https://focustaiwan.tw/politics/202612190008"
         }
       ],
       "unavailableMetrics": [

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { archiveGeopolitics } from "./archive-geopolitics.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -14,6 +15,7 @@ const PUBLIC_DATA_DIR = path.join(ROOT, "public", "data");
 const INDICATORS_PATH = path.join(PUBLIC_DATA_DIR, "indicators.json");
 const NEWS_PATH = path.join(PUBLIC_DATA_DIR, "geopolitics-news.json");
 const GEO_SRC = path.join(ROOT, "data", "geopolitics.json");
+const GEO_ARCHIVE = path.join(ROOT, "data", "geopolitics-archive.json");
 const GEO_DST = path.join(PUBLIC_DATA_DIR, "geopolitics.json");
 const CB_CAL_PATH = path.join(ROOT, "data", "central-bank-calendar.json");
 
@@ -832,8 +834,12 @@ async function main() {
   // Save outputs
   fs.writeFileSync(INDICATORS_PATH, JSON.stringify(out, null, 2), "utf8");
   fs.writeFileSync(NEWS_PATH, JSON.stringify(news, null, 2), "utf8");
-  if (fs.existsSync(GEO_SRC)) {
+  // Archive non-major geopolitics events older than 30 days (Asia/Taipei) before syncing to public/
+  const archRes = archiveGeopolitics({ mainPath: GEO_SRC, archivePath: GEO_ARCHIVE, maxAgeDays: 30 });
+  if (fs.existsSync(GEO_SRC) && archRes.ok) {
     fs.copyFileSync(GEO_SRC, GEO_DST);
+  } else if (!archRes.ok) {
+    console.warn(`[archive] Skipped copying ${GEO_SRC} to public/ due to: ${archRes.reason}`);
   }
 
   const counts = Object.values(out.indicators).reduce((acc, v) => {

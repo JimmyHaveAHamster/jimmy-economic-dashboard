@@ -32,20 +32,47 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Fetch latest market, macro & RSS data
+      - name: Fetch latest market, macro & RSS data (and archive old geopolitics events)
         run: node scripts/fetch-data.mjs
 
-      - name: Commit updated data to main (preserves last good data)
+      - name: Commit and safely push updated data to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/indicators.json public/data/geopolitics-news.json public/data/geopolitics.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(data): daily indicator update [skip ci]"
-            git push origin HEAD:main
-          else
+
+          stage_and_commit() {
+            git add public/data/indicators.json public/data/geopolitics-news.json public/data/geopolitics.json data/geopolitics.json
+            if [ -f data/geopolitics-archive.json ]; then
+              git add data/geopolitics-archive.json
+            fi
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(data): daily indicator update [skip ci]"
+              return 0
+            fi
+            return 1
+          }
+
+          if ! stage_and_commit; then
             echo "No data changes to commit."
+            exit 0
           fi
+
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Push succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            echo "Push rejected (concurrent commit on main); syncing and re-applying on attempt ${attempt}..."
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              git reset --hard origin/main
+              node scripts/fetch-data.mjs
+              stage_and_commit || exit 0
+            fi
+          done
+          echo "Failed to push after 3 attempts."
+          exit 1
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

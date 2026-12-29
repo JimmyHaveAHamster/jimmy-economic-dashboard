@@ -990,6 +990,19 @@ function buildPage(data, geo, news) {
       return;
     }
 
+    const tlToggle = e.target.closest(".timeline-toggle-btn");
+    if (tlToggle) {
+      const listId = tlToggle.getAttribute("aria-controls");
+      const listEl = listId ? document.getElementById(listId) : null;
+      if (listEl) {
+        const expanded = listEl.classList.toggle("expanded");
+        tlToggle.setAttribute("aria-expanded", String(expanded));
+        const hiddenCount = tlToggle.dataset.hiddenCount || "0";
+        tlToggle.textContent = expanded ? "收合較舊事件" : `顯示更多（尚有 ${hiddenCount} 則）`;
+      }
+      return;
+    }
+
     const expBtn = e.target.closest(".expand-btn");
     if (expBtn) {
       const chartId = expBtn.dataset.expand;
@@ -1009,14 +1022,31 @@ function buildPage(data, geo, news) {
 function renderGeoCard(regionKey, region, rssItems, refChips, plaData = null) {
   if (!region) return "";
   const badgeCls = region.statusLevel === "high" ? "high" : "elevated";
-  const timelineHtml = (region.timeline || []).map(ev => `
-    <li>
-      <div class="timeline-date">${escapeHtml(ev.date)}</div>
+  const DEFAULT_TIMELINE_LIMIT = 8;
+  const sortedTimeline = [...(region.timeline || [])]
+    .map((ev, idx) => ({ ev, idx }))
+    .sort((a, b) => {
+      const cmp = String(b.ev?.date || "").localeCompare(String(a.ev?.date || ""));
+      return cmp !== 0 ? cmp : a.idx - b.idx;
+    })
+    .map(x => x.ev);
+
+  const timelineListId = `timeline-${regionKey}`;
+  const hiddenCount = Math.max(0, sortedTimeline.length - DEFAULT_TIMELINE_LIMIT);
+  const timelineHtml = sortedTimeline.map((ev, idx) => `
+    <li class="${idx >= DEFAULT_TIMELINE_LIMIT ? "timeline-item-hidden" : ""}">
+      <div class="timeline-header-row">
+        <span class="timeline-date">${escapeHtml(ev.date)}</span>
+        ${ev.major === true ? `<span class="tag major">重大</span>` : ""}
+      </div>
       <div class="timeline-title">${escapeHtml(ev.title)}</div>
       <p class="timeline-detail">${escapeHtml(ev.detail)}</p>
       <a href="${escapeHtml(ev.sourceUrl)}" target="_blank" rel="noopener">來源：${escapeHtml(ev.sourceName)} ↗</a>
     </li>
   `).join("");
+  const timelineToggleHtml = hiddenCount > 0 ? `
+    <button type="button" class="timeline-toggle-btn" aria-expanded="false" aria-controls="${timelineListId}" data-hidden-count="${hiddenCount}">顯示更多（尚有 ${hiddenCount} 則）</button>
+  ` : "";
 
   const rssHtml = Array.isArray(rssItems) && rssItems.length ? `
     <details class="rss-box">
@@ -1069,7 +1099,8 @@ function renderGeoCard(regionKey, region, rssItems, refChips, plaData = null) {
         </div>
         <div>
           <div style="font-size:0.8rem;font-weight:700;color:#cbd5e1;margin-bottom:10px;">近期重要事件時間軸</div>
-          <ol class="timeline">${timelineHtml}</ol>
+          <ol class="timeline" id="${timelineListId}">${timelineHtml}</ol>
+          ${timelineToggleHtml}
         </div>
       </div>
       ${plaChartHtml}

@@ -22,11 +22,18 @@
 
 地緣政治摘要獨立存放於 `data/geopolitics.json`，可供助理透過 Composio 每日更新（更新後推送至 `main` 即會自動同步至 `public/data/geopolitics.json` 並重新部署）。
 
+### 時間軸顯示、標記與歸檔規則
+
+- **前端顯示（預設 8 則）**：每個區域的時間軸在前端依 `date` **由新到舊排序**，預設顯示最新的 **8 則**事件；超過 8 則時，較舊事件收納於「顯示更多（尚有 N 則）」按鈕中，可隨時展開或再次收合（支援鍵盤操作與手機版面）。
+- **重大事件標記（`major`）**：每則時間軸事件支援選填布林欄位 `"major": true`，前端會顯示「重大」小標籤。僅用於真正的局勢轉折點，例如：停火開始／結束／破裂、重大制裁方案、大型軍演、正式政策或法律變動，或改變局勢的重大攻擊；請審慎標記。
+- **同事件後續更新規則（避免重複條目）**：若新聞為既有事件的直接後續發展（例如同一起軍事行動、同一項停火或法案的後續表態），應**直接更新既有條目**的 `date`、`detail` 與 `sourceName`／`sourceUrl`，而非新增一則重複條目。
+- **30 天自動歸檔（`data/geopolitics-archive.json`）**：每日 GitHub Actions 執行 `scripts/fetch-data.mjs` 時，會自動呼叫 `scripts/archive-geopolitics.mjs`，將台北時間下**超過 30 天**（滿 30 天當日仍保留）且**非 `major`** 的事件，依區域搬移至 `data/geopolitics-archive.json`。歸檔採「附加並去重、絕不刪除既有紀錄」，且會先寫入歸檔檔後才更新主檔；若任一檔案 JSON 解析失敗，則兩檔皆維持不動，不影響其餘指標更新。
+
 結構範例：
 ```json
 {
   "schemaVersion": "1.0",
-  "updatedAt": "2026-12-27T18:30:00+08:00",
+  "updatedAt": "2026-12-29T08:00:00+08:00",
   "updatedBy": "Grok Bot",
   "regions": {
     "russia_ukraine": {
@@ -37,10 +44,11 @@
       "watchPoints": ["觀察重點 1", "觀察重點 2"],
       "timeline": [
         {
-          "date": "2026-12-25",
+          "date": "2026-12-27",
+          "major": true,
           "title": "事件標題",
           "detail": "事件簡述",
-          "sourceName": "BBC News",
+          "sourceName": "Reuters",
           "sourceUrl": "https://..."
         }
       ],
@@ -53,6 +61,7 @@
 ## 資料容錯與本機執行
 
 - 若單一免費資料來源暫時失敗，`scripts/fetch-data.mjs` 會自動保留上一次成功的數據並標示為「資料待更新（stale）」。
+- GitHub Actions 推送時具備自動 `fetch + rebase`（衝突時自動重跑並套用於最新 `main`）機制，避免覆蓋每日地緣政治摘要排程的並行提交。
 - 零外部 npm 相依套件（需 Node.js 20+）：
   ```bash
   node scripts/fetch-data.mjs
