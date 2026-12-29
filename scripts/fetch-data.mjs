@@ -154,7 +154,7 @@ async function fetchSinaUsdCnh() {
 // --- FRED CSV series (longer timeout, retries, sequentialized by caller) ---
 async function fetchFred(seriesId, cosd = "2023-01-01") {
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(seriesId)}&cosd=${cosd}`;
-  const text = await fetchText(url, 35000, { Accept: "text/csv,*/*" }, 2);
+  const text = await fetchText(url, 15000, { Accept: "text/csv,*/*" }, 1);
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2 || !lines[0].includes(",")) throw new Error("Unexpected FRED CSV format");
   const series = [];
@@ -972,14 +972,14 @@ async function main() {
   // 3. Remaining FRED-dependent series run sequentially (concurrency = 1) to avoid throttling, with fallbacks where available
   await runTask("us_core_pce", async () => {
     try {
-      const idx = await fetchFred("PCEPILFE", "2022-01-01");
-      const calc = computeYoYandMoM(idx);
-      return { source: "FRED / BEA (PCEPILFE)", ...calc, series: calc.yoySeries };
-    } catch (err) {
-      console.warn("FRED Core PCE failed, falling back to DBnomics BEA:", err.message);
       const idx = await fetchDbnomicsCorePce();
       const calc = computeYoYandMoM(idx);
       return { source: "BEA / DBnomics (NIPA Core PCE)", ...calc, series: calc.yoySeries };
+    } catch (err) {
+      console.warn("DBnomics Core PCE failed, falling back to FRED:", err.message);
+      const idx = await fetchFred("PCEPILFE", "2022-01-01");
+      const calc = computeYoYandMoM(idx);
+      return { source: "FRED / BEA (PCEPILFE)", ...calc, series: calc.yoySeries };
     }
   });
 
