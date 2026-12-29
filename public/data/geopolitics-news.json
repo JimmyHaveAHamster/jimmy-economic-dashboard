@@ -1,18 +1,18 @@
 {
-  "updatedAt": "2026-12-29T12:50:37+08:00",
+  "updatedAt": "2026-12-29T13:12:05+08:00",
   "items": {
     "russia_ukraine": [
-      {
-        "title": "俄羅斯飛彈闖芬蘭領空遭擊落　普丁認責致歉稱故障",
-        "url": "https://www.cna.com.tw/news/aopl/202612290018.aspx",
-        "pubDate": "Tue, 29 Dec 2026 08:16:05 +0800",
-        "source": "CNA 國際"
-      },
       {
         "title": "Zelensky hails strike on Russia using only Ukrainian ballistic and cruise missiles",
         "url": "https://www.bbc.co.uk/news/articles/cx2447z85m8do?at_medium=RSS&at_campaign=rss",
         "pubDate": "Sun, 27 Dec 2026 23:05:52 GMT",
         "source": "BBC World"
+      },
+      {
+        "title": "俄羅斯飛彈闖芬蘭領空遭擊落　普丁認責致歉稱故障",
+        "url": "https://www.cna.com.tw/news/aopl/202612290018.aspx",
+        "pubDate": "Tue, 29 Dec 2026 08:16:05 +0800",
+        "source": "CNA 國際"
       }
     ],
     "iran": [
