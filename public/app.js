@@ -27,6 +27,8 @@ const EXPLAIN = {
   us_core_pce: "PCE 是聯準會衡量 2% 通膨目標的核心指標。「核心」排除波動較大的食品和能源，較能看出持續性的通膨趨勢。",
   us_cpi: "衡量美國家庭購買商品和服務的價格變化，通常比同月份的 PCE 早公布，公布時經常引起市場波動。",
   ea_hicp: "統一計算方式的歐元區消費者物價，是歐洲央行判斷通膨的主要依據。",
+  taiwan_cpi: "衡量台灣家庭日常購買商品和服務的價格變化，與去年同月相比（年增率）可看出本地生活成本上升或下降的程度，也是台灣央行決定利率時的參考。",
+  china_cpi: "衡量中國居民購買商品和服務的價格變化。數值偏低或轉為負數，可能表示中國內需疲弱；明顯上升則可能表示生活成本壓力增加，有助於判斷中國的貨幣政策方向。",
   us_nfp: "每月新增的非農業工作數量，反映企業是否持續招聘以及經濟動能，搭配 3 個月移動平均可濾除單月雜訊。",
   us_unemployment: "正在找工作但沒有工作的人占勞動力的比例，持續上升代表就業市場轉弱。",
   us_jobless_claims: "每週首次申請失業救濟的人數，能比每月數據更早發現裁員是否增加；搭配 4 週平均可平滑單週波動。",
@@ -471,14 +473,14 @@ function buildPage(data, geo, news) {
     <section class="dashboard-section" id="sec-inflation">
       <div class="section-header">
         <h2 class="section-title"><span class="section-num">3</span>通膨</h2>
-        <p class="section-desc">預設顯示 2 年年增率走勢與 2% 通膨目標線，並附最新月增率與前值</p>
+        <p class="section-desc">比較美國、歐元區、台灣與中國的通膨年增率，預設顯示 2 年走勢與 2% 參考線，並附最新月增率與前值</p>
       </div>
       <div class="primary-grid">
         <article class="card primary-card">
           <div class="card-top">
             <div class="card-title-group">
               <div class="card-kicker">主要指標（對照 2% 目標線）</div>
-              <h3 class="card-title">美國核心 PCE、美國 CPI 與歐元區 HICP 年增率</h3>
+              <h3 class="card-title">美、歐、台、中通膨年增率比較</h3>
             </div>
             ${rangeButtonsHtml("chart-inflation", "2y")}
           </div>
@@ -486,16 +488,21 @@ function buildPage(data, geo, news) {
             <span class="delta flat">核心 PCE：${fmtNum(I.us_core_pce?.latest, 2)}% (前值 ${fmtNum(I.us_core_pce?.prevYoY, 2)}%｜月增 ${fmtSigned(I.us_core_pce?.latestMoM)})</span>
             <span class="delta flat">美國 CPI：${fmtNum(I.us_cpi?.latest, 2)}% (前值 ${fmtNum(I.us_cpi?.prevYoY, 2)}%｜月增 ${fmtSigned(I.us_cpi?.latestMoM)})</span>
             <span class="delta flat">歐元區 HICP：${fmtNum(I.ea_hicp?.latest, 2)}% (前值 ${fmtNum(I.ea_hicp?.prevYoY, 2)}%｜月增 ${fmtSigned(I.ea_hicp?.latestMoM)})</span>
+            <span class="delta flat">台灣 CPI：${fmtNum(I.taiwan_cpi?.latest, 2)}% (前值 ${fmtNum(I.taiwan_cpi?.prevYoY, 2)}%｜月增 ${fmtSigned(I.taiwan_cpi?.latestMoM)})</span>
+            <span class="delta flat">中國 CPI：${fmtNum(I.china_cpi?.latest, 2)}% (前值 ${fmtNum(I.china_cpi?.prevYoY, 2)}%｜月增 ${fmtSigned(I.china_cpi?.latestMoM)})</span>
           </div>
           <div class="chart-wrap"><canvas id="chart-inflation"></canvas></div>
+          <p class="explain">比較五項指標：美國核心 PCE、美國 CPI、歐元區 HICP、台灣 CPI 與中國 CPI。綠色虛線為美國與歐元區的 2% 通膨目標，對台灣與中國僅供比較參考。</p>
           <p class="explain">${EXPLAIN.us_core_pce}</p>
-          <div class="meta-line"><span>資料日期：美核心 PCE ${I.us_core_pce?.date || "—"} / 美 CPI ${I.us_cpi?.date || "—"} / 歐元區 HICP ${I.ea_hicp?.date || "—"}</span><span>來源：FRED (BEA / BLS / Eurostat)</span></div>
+          <div class="meta-line"><span>資料日期：美核心 PCE ${I.us_core_pce?.date || "—"} / 美 CPI ${I.us_cpi?.date || "—"} / 歐元區 HICP ${I.ea_hicp?.date || "—"} / 台 CPI ${I.taiwan_cpi?.date || "—"} / 中 CPI ${I.china_cpi?.date || "—"}</span><span>來源：FRED / BEA、U.S. BLS、Eurostat、台灣行政院主計總處、中國國家統計局（東方財富）</span></div>
         </article>
       </div>
       <div class="secondary-grid">
         ${[
           { id: "us_cpi", title: "美國 CPI（年增率）", ind: I.us_cpi, key: "us_cpi" },
-          { id: "ea_hicp", title: "歐元區 HICP（年增率）", ind: I.ea_hicp, key: "ea_hicp" }
+          { id: "ea_hicp", title: "歐元區 HICP（年增率）", ind: I.ea_hicp, key: "ea_hicp" },
+          { id: "taiwan_cpi", title: "台灣 CPI 年增率", ind: I.taiwan_cpi, key: "taiwan_cpi" },
+          { id: "china_cpi", title: "中國 CPI 年增率", ind: I.china_cpi, key: "china_cpi" }
         ].map(x => x.ind?.status === "live" ? `
           <article class="card secondary-card">
             <div class="card-top"><h3 class="card-title">${x.title}</h3><div>${statusTags(x.ind)}</div></div>
@@ -868,6 +875,8 @@ function buildPage(data, geo, news) {
       if (I.us_core_pce?.status === "live") ds.push({ label: "美國核心 PCE", data: sliceByRange(I.us_core_pce.series, r), color: "#38bdf8", fill: false });
       if (I.us_cpi?.status === "live") ds.push({ label: "美國 CPI", data: sliceByRange(I.us_cpi.series, r), color: "#fbbf24", fill: false });
       if (I.ea_hicp?.status === "live") ds.push({ label: "歐元區 HICP", data: sliceByRange(I.ea_hicp.series, r), color: "#a78bfa", fill: false });
+      if (I.taiwan_cpi?.status === "live") ds.push({ label: "台灣 CPI", data: sliceByRange(I.taiwan_cpi.series, r), color: "#f472b6", fill: false });
+      if (I.china_cpi?.status === "live") ds.push({ label: "中國 CPI", data: sliceByRange(I.china_cpi.series, r), color: "#ff8a3d", fill: false });
       renderLineChart("chart-inflation", ds, {
         unit: "%", decimals: 2, refLine: { value: 2, label: "2% 通膨目標", color: "rgba(52, 211, 153, 0.8)" }
       });

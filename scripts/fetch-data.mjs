@@ -492,6 +492,88 @@ async function fetchChinaHousingPrices() {
   return series;
 }
 
+// --- China CPI (EastMoney) & Taiwan CPI (DGBAS official open data) ---
+function cpiNumber(v) {
+  if (v == null || (typeof v === "string" && v.trim() === "")) return null;
+  if (typeof v !== "number" && typeof v !== "string") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function previousMonthDate(date) {
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  return m === 1 ? String(y - 1) + "-12-01" : String(y) + "-" + String(m - 1).padStart(2, "0") + "-01";
+}
+
+function buildMonthlyCpi(source, yoyMap, momAt) {
+  const yoySeries = [...yoyMap.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-60)
+    .map(([date, value]) => ({ date, value }));
+  if (yoySeries.length < 36) {
+    throw new Error(source + ": 僅取得 " + yoySeries.length + " 筆月資料，少於 3 年");
+  }
+  const latest = yoySeries[yoySeries.length - 1];
+  const prevDate = previousMonthDate(latest.date);
+  return {
+    source,
+    yoySeries,
+    latest: latest.value,
+    prevYoY: yoyMap.get(prevDate) ?? null,
+    latestMoM: momAt(latest.date),
+    prevMoM: momAt(prevDate),
+    date: latest.date,
+    series: yoySeries
+  };
+}
+
+async function fetchChinaCpi() {
+  const url = "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMY_CPI&columns=REPORT_DATE,NATIONAL_SAME,NATIONAL_BASE,NATIONAL_SEQUENTIAL&pageSize=60&sortColumns=REPORT_DATE&sortTypes=-1";
+  const d = await fetchJson(url, 20000, {}, 2);
+  const rows = d?.result?.data || [];
+  if (!Array.isArray(rows) || !rows.length) throw new Error("Empty EastMoney China CPI");
+  const yoy = new Map();
+  const mom = new Map();
+  for (const r of rows) {
+    const m = String(r?.REPORT_DATE || "").match(/^(\d{4})-(\d{2})/);
+    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) continue;
+    const date = m[1] + "-" + m[2] + "-01";
+    // NATIONAL_SAME = YoY %, NATIONAL_SEQUENTIAL = MoM %. Zero is a valid value.
+    const annual = cpiNumber(r.NATIONAL_SAME);
+    if (annual != null) yoy.set(date, annual);
+    mom.set(date, cpiNumber(r.NATIONAL_SEQUENTIAL));
+  }
+  return buildMonthlyCpi("中國國家統計局 / 東方財富 (官方 CPI)", yoy, date => mom.get(date) ?? null);
+}
+
+async function fetchTaiwanCpi() {
+  // data.gov.tw dataset 6019: 消費者物價基本分類指數
+  const url = "https://ws.dgbas.gov.tw/001/Upload/461/relfile/11525/230555/pr0101a1m.xml";
+  const xml = await fetchText(url, 60000, { Accept: "application/xml,text/xml,*/*" }, 1);
+  if (!xml.includes("</DataSet>")) throw new Error("Incomplete DGBAS Taiwan CPI XML");
+  const index = new Map();
+  const yoy = new Map();
+  for (const obs of xml.matchAll(/<Obs>([\s\S]*?)<\/Obs>/g)) {
+    const body = obs[1];
+    if (!/<Item>\s*總指數/.test(body)) continue;
+    const f = {};
+    for (const field of body.matchAll(/<(\w+)>([\s\S]*?)<\/\1>/g)) f[field[1]] = field[2].trim();
+    const item = f.Item || "";
+    if (!/^總指數(?:$|[（(])/.test(item) || f.FREQ !== "M") continue;
+    const p = (f.TIME_PERIOD || "").match(/^(\d{4})M(\d{2})$/);
+    if (!p || Number(p[2]) < 1 || Number(p[2]) > 12) continue;
+    const date = p[1] + "-" + p[2] + "-01";
+    const value = cpiNumber(f.Item_VALUE);
+    if (value == null) continue;
+    if (f.TYPE === "原始值") index.set(date, value);
+    else if (f.TYPE === "年增率(%)") yoy.set(date, value);
+  }
+  // Official YoY; MoM is calculated from the official headline index.
+  return buildMonthlyCpi("行政院主計總處 (消費者物價基本分類指數)", yoy,
+    date => pctChange(index.get(date) ?? null, index.get(previousMonthDate(date)) ?? null));
+}
+
 // --- Helpers for metrics (exported for unit tests; never return false 0 when history is missing) ---
 export function pctChange(curr, prev) {
   if (curr == null || prev == null || prev === 0) return null;
@@ -1117,6 +1199,8 @@ async function main() {
         series
       };
     }),
+    runTask("china_cpi", fetchChinaCpi),
+    runTask("taiwan_cpi", fetchTaiwanCpi),
     runTask("china_nbs_pmi", async () => {
       const series = await fetchChinaNbsPmi();
       const latest = series[series.length - 1];
