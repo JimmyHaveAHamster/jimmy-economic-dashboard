@@ -1,7 +1,19 @@
 {
-  "updatedAt": "2026-12-31T07:57:00+08:00",
+  "updatedAt": "2026-12-31T11:49:25+08:00",
   "items": {
     "russia_ukraine": [
+      {
+        "title": "Russia-Ukraine brief ceasefire takes effect after prisoner swap",
+        "url": "https://www.aljazeera.com/video/newsfeed/2026/12/31/russia-ukraine-brief-ceasefire-takes-effect-after-prisoner-swap?traffic_source=rss",
+        "pubDate": "Thu, 31 Dec 2026 02:25:41 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "New Ukraine peace talks possible in January, Kremlin says",
+        "url": "https://www.aljazeera.com/news/2026/12/30/new-ukraine-peace-talks-possible-in-january-kremlin-says?traffic_source=rss",
+        "pubDate": "Wed, 30 Dec 2026 20:26:15 +0000",
+        "source": "Al Jazeera"
+      },
       {
         "title": "Second 48-hour ceasefire between Ukraine and Russia takes effect",
         "url": "https://www.bbc.co.uk/news/articles/ckz66dxqwvqyo?at_medium=RSS&at_campaign=rss",
@@ -13,47 +25,29 @@
         "url": "https://www.cna.com.tw/news/aopl/202612310011.aspx",
         "pubDate": "Thu, 31 Dec 2026 04:43:44 +0800",
         "source": "CNA 國際"
-      },
-      {
-        "title": "川普稱普丁希望結束戰爭　俄烏互控發動新一波攻擊",
-        "url": "https://www.cna.com.tw/news/aopl/202612310003.aspx",
-        "pubDate": "Thu, 31 Dec 2026 00:22:23 +0800",
-        "source": "CNA 國際"
-      },
-      {
-        "title": "美斡旋俄烏最大規模換俘　莫斯科宣布再各交換350人",
-        "url": "https://www.cna.com.tw/news/aopl/202612300314.aspx",
-        "pubDate": "Wed, 30 Dec 2026 22:11:47 +0800",
-        "source": "CNA 國際"
-      },
-      {
-        "title": "歐盟停購俄羅斯天然氣考驗適應韌性　俄轉向亞洲市場",
-        "url": "https://www.cna.com.tw/news/aopl/202612300282.aspx",
-        "pubDate": "Wed, 30 Dec 2026 19:16:32 +0800",
-        "source": "CNA 國際"
-      },
-      {
-        "title": "New Ukraine peace talks possible in January, Kremlin says",
-        "url": "https://www.aljazeera.com/news/2026/12/30/new-ukraine-peace-talks-possible-in-january-kremlin-says?traffic_source=rss",
-        "pubDate": "Wed, 30 Dec 2026 20:26:15 +0000",
-        "source": "Al Jazeera"
       }
     ],
     "iran": [
       {
-        "title": "Netanyahu denies knowledge of Israel intel-sharing on Iran drones in Cuba",
-        "url": "https://www.aljazeera.com/news/2026/12/30/netanyahu-denies-knowledge-of-israel-intel-sharing-on-iran-drones-in-cuba?traffic_source=rss",
-        "pubDate": "Wed, 30 Dec 2026 19:08:05 +0000",
+        "title": "Iran war live: More tankers catch fire after hitting Strait of Hormuz mines",
+        "url": "https://www.aljazeera.com/news/liveblog/2026/12/31/iran-war-live-more-tankers-catch-fire-after-hitting-strait-of-hormuz-mines?traffic_source=rss",
+        "pubDate": "Thu, 31 Dec 2026 00:00:00 +0000",
         "source": "Al Jazeera"
       },
       {
-        "title": "How close is Iraq to gaining control over Iran-aligned Kataib Hezbollah?",
-        "url": "https://www.aljazeera.com/news/2026/12/30/how-close-iraq-getting-control-over-iran-aligned-kataib-hezbollah?traffic_source=rss",
-        "pubDate": "Wed, 30 Dec 2026 15:56:32 +0000",
-        "source": "Al Jazeera"
+        "title": "川普召開內閣級會議　研議再對伊朗大規模動武",
+        "url": "https://www.cna.com.tw/news/aopl/202612310027.aspx",
+        "pubDate": "Thu, 31 Dec 2026 09:12:25 +0800",
+        "source": "CNA 國際"
       }
     ],
     "taiwan_strait": [
+      {
+        "title": "Will the US strike on Cuba bolster China’s claim on Taiwan?",
+        "url": "https://www.aljazeera.com/video/inside-story/2026/12/30/will-the-us-strike-on-cuba-bolster-chinas-claim-on-taiwan?traffic_source=rss",
+        "pubDate": "Wed, 30 Dec 2026 21:00:10 +0000",
+        "source": "Al Jazeera"
+      },
       {
         "title": "Lai says China seeking to unilaterally change Taiwan Strait status quo",
         "url": "https://focustaiwan.tw/politics/202612300017",
@@ -71,12 +65,6 @@
         "url": "https://focustaiwan.tw/politics/202612290005",
         "pubDate": "Tue, 29 Dec 2026 12:51:35 +0800",
         "source": "Focus Taiwan"
-      },
-      {
-        "title": "Will the US strike on Cuba bolster China’s claim on Taiwan?",
-        "url": "https://www.aljazeera.com/video/inside-story/2026/12/30/will-the-us-strike-on-cuba-bolster-chinas-claim-on-taiwan?traffic_source=rss",
-        "pubDate": "Wed, 30 Dec 2026 21:00:10 +0000",
-        "source": "Al Jazeera"
       }
     ]
   }
