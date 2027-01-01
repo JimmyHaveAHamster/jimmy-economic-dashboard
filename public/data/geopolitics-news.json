@@ -1,36 +1,12 @@
 {
-  "updatedAt": "2027-01-01T07:55:11+08:00",
+  "updatedAt": "2027-01-01T11:57:16+08:00",
   "items": {
     "russia_ukraine": [
-      {
-        "title": "俄烏完成新一輪換俘　雙方各移交350人",
-        "url": "https://www.cna.com.tw/news/aopl/202612310284.aspx",
-        "pubDate": "Thu, 31 Dec 2026 19:28:39 +0800",
-        "source": "CNA 國際"
-      },
       {
         "title": "Russia and Ukraine exchange more prisoners as new year ceasefire holds despite claims of violations",
         "url": "https://www.bbc.co.uk/news/articles/ckz66dxqwvqyo?at_medium=RSS&at_campaign=rss",
         "pubDate": "Thu, 31 Dec 2026 20:15:31 GMT",
         "source": "BBC World"
-      },
-      {
-        "title": "In rare move, Trump administration continues TPS legal status for Ukraine",
-        "url": "https://www.aljazeera.com/news/2026/12/31/in-rare-move-trump-administration-continues-tps-legal-status-for-ukraine?traffic_source=rss",
-        "pubDate": "Thu, 31 Dec 2026 19:18:22 +0000",
-        "source": "Al Jazeera"
-      },
-      {
-        "title": "Russia, Ukraine accuse each other of truce breaches, swap 700 prisoners",
-        "url": "https://www.aljazeera.com/news/2026/12/31/russia-ukraine-accuse-each-other-of-truce-breaches-swap-700-prisoners?traffic_source=rss",
-        "pubDate": "Thu, 31 Dec 2026 16:05:31 +0000",
-        "source": "Al Jazeera"
-      },
-      {
-        "title": "700 prisoners freed in final Russia-Ukraine exchange of 2026",
-        "url": "https://www.aljazeera.com/video/newsfeed/2026/12/31/700-prisoners-freed-in-final-russia-ukraine-exchange-of-2026?traffic_source=rss",
-        "pubDate": "Thu, 31 Dec 2026 16:03:24 +0000",
-        "source": "Al Jazeera"
       },
       {
         "title": "Taiwan, France sign pact to enhance Ukraine's energy resilience",
@@ -41,25 +17,37 @@
     ],
     "iran": [
       {
-        "title": "傳美國擬再對伊朗動武　國際油價聞訊飆漲逾5%",
-        "url": "https://www.cna.com.tw/news/aopl/202612310264.aspx",
-        "pubDate": "Thu, 31 Dec 2026 18:28:56 +0800",
-        "source": "CNA 國際"
+        "title": "Trump signals no imminent Iran strikes as Tehran says it is ‘ready for war’",
+        "url": "https://www.aljazeera.com/news/2027/1/1/iranian-foreign-minister-says-tehran-ready-for-war-as-us-mulls-next-steps?traffic_source=rss",
+        "pubDate": "Fri, 01 Jan 2027 00:16:17 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "Iran war live: Trump says ‘nothing imminent’ on Iran as US weighs options",
+        "url": "https://www.aljazeera.com/news/liveblog/2027/1/1/iran-war-live-tehran-warns-of-immediate-response-as-trump-mulls-strikes?traffic_source=rss",
+        "pubDate": "Fri, 01 Jan 2027 00:00:00 +0000",
+        "source": "Al Jazeera"
       },
       {
         "title": "Iran warns it is 'locked and loaded', as Trump reportedly weighs major US strikes",
         "url": "https://www.bbc.co.uk/news/articles/c6zjjnpp0nmko?at_medium=RSS&at_campaign=rss",
         "pubDate": "Thu, 31 Dec 2026 12:33:17 GMT",
         "source": "BBC World"
-      },
-      {
-        "title": "Pressure piles on Lebanon’s army to confront Hezbollah, keep civil peace",
-        "url": "https://www.aljazeera.com/news/2026/12/31/pressure-piles-on-lebanons-army-to-confront-hezbollah-keep-civil-peace?traffic_source=rss",
-        "pubDate": "Thu, 31 Dec 2026 18:13:52 +0000",
-        "source": "Al Jazeera"
       }
     ],
     "taiwan_strait": [
+      {
+        "title": "China’s Xi urges Taiwanese to support ‘reunification’ in New Year address",
+        "url": "https://www.aljazeera.com/news/2026/12/31/chinas-xi-urges-taiwanese-to-support-reunification-in-new-year-address?traffic_source=rss",
+        "pubDate": "Thu, 31 Dec 2026 23:47:25 +0000",
+        "source": "Al Jazeera"
+      },
+      {
+        "title": "Lai says Taiwan must strengthen defenses to deter China, safeguard peace",
+        "url": "https://focustaiwan.tw/politics/202701010003",
+        "pubDate": "Fri, 01 Jan 2027 09:41:02 +0800",
+        "source": "Focus Taiwan"
+      },
       {
         "title": "Taiwan says US$14B arms package on track despite Trump's China remarks",
         "url": "https://focustaiwan.tw/politics/202612310016",
