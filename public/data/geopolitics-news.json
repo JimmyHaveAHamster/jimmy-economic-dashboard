@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-02T07:52:21+08:00",
+  "updatedAt": "2027-01-02T11:39:11+08:00",
   "items": {
     "russia_ukraine": [
       {
@@ -25,12 +25,6 @@
         "url": "https://focustaiwan.tw/politics/202612310007",
         "pubDate": "Thu, 31 Dec 2026 11:50:00 +0800",
         "source": "Focus Taiwan"
-      },
-      {
-        "title": "歐盟停止進口俄羅斯液化天然氣　禁令正式生效",
-        "url": "https://www.cna.com.tw/news/aopl/202701010225.aspx",
-        "pubDate": "Fri, 01 Jan 2027 22:27:34 +0800",
-        "source": "CNA 國際"
       }
     ],
     "iran": [
@@ -47,28 +41,28 @@
         "source": "BBC World"
       },
       {
-        "title": "Blasts heard in Tehran, Mashhad and other Iranian cities",
-        "url": "https://www.aljazeera.com/news/2027/1/1/explosions-heard-in-tehran-mashhad-and-other-iranian-cities?traffic_source=rss",
-        "pubDate": "Fri, 01 Jan 2027 23:14:56 +0000",
+        "title": "US Media reports Israel tried to assassinate Iran’s Supreme Leader",
+        "url": "https://www.aljazeera.com/video/newsfeed/2027/1/2/us-media-reports-israel-tried-to-assassinate-irans-supreme-leader?traffic_source=rss",
+        "pubDate": "Sat, 02 Jan 2027 01:30:16 +0000",
         "source": "Al Jazeera"
       },
       {
-        "title": "Did Iran supply Cuba with drones? What we know about US claims",
-        "url": "https://www.aljazeera.com/news-analysis/2027/1/1/did-iran-supply-cuba-with-drones-what-we-know-about-us-claims?traffic_source=rss",
-        "pubDate": "Fri, 01 Jan 2027 22:32:50 +0000",
+        "title": "Iran fires missiles at Israel in retaliation to US-Israeli strikes",
+        "url": "https://www.aljazeera.com/video/newsfeed/2027/1/2/iran-fires-missiles-at-israel-in-retaliation-to-us-israeli-strikes?traffic_source=rss",
+        "pubDate": "Sat, 02 Jan 2027 01:29:08 +0000",
         "source": "Al Jazeera"
       },
       {
-        "title": "Axios記者：美以再對伊朗發動攻擊",
-        "url": "https://www.cna.com.tw/news/aopl/202701020011.aspx",
-        "pubDate": "Sat, 02 Jan 2027 07:14:17 +0800",
-        "source": "CNA 國際"
+        "title": "Iran war live: US, Israel launch air strikes as blasts rock Iran",
+        "url": "https://www.aljazeera.com/news/liveblog/2027/1/2/iran-war-live-us-israel-launch-fresh-air-strikes-as-blasts-rock-iran?traffic_source=rss",
+        "pubDate": "Sat, 02 Jan 2027 00:00:00 +0000",
+        "source": "Al Jazeera"
       },
       {
-        "title": "伊朗國營媒體：第2大城麥什赫德傳至少3起爆炸",
-        "url": "https://www.cna.com.tw/news/aopl/202701020008.aspx",
-        "pubDate": "Sat, 02 Jan 2027 06:46:08 +0800",
-        "source": "CNA 國際"
+        "title": "Trump says US and Israel have resumed strikes on Iran",
+        "url": "https://www.aljazeera.com/video/newsfeed/2027/1/1/trump-says-us-and-israel-have-resumed-strikes-on-iran?traffic_source=rss",
+        "pubDate": "Fri, 01 Jan 2027 23:42:40 +0000",
+        "source": "Al Jazeera"
       }
     ],
     "taiwan_strait": [
